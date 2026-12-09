@@ -1,0 +1,15 @@
+# ローカル設定・シークレット（APIキーやURL直書きファイル等）
+.env
+config.local.js
+*.local.*
+
+# OS / エディタ一時ファイル
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# ログ・ビルド成果物
+*.log
+dist/

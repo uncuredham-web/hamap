@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>はまっぷ (hamap)</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-main">
+      <h1 class="app-title">はまっぷ</h1>
+      <span id="charBadge" class="char-badge">char: 未指定</span>
+    </div>
+    <nav class="tab-bar" role="tablist" aria-label="画面切り替え">
+      <button id="tabChat" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="chat">会話</button>
+      <button id="tabSummary" class="tab-btn" role="tab" aria-selected="false" data-tab="summary">あらすじ</button>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- 会話画面 -->
+    <section id="viewChat" class="view-panel is-active" role="tabpanel" aria-labelledby="tabChat">
+      <div id="chatLog" class="chat-log" aria-live="polite">
+        <div class="system-notice">
+          <code>?char=aibo_a</code> のようにURLクエリを指定して相棒を呼び出せます。
+        </div>
+      </div>
+
+      <form id="chatForm" class="chat-form">
+        <input
+          id="extraNoteInput"
+          type="text"
+          class="extra-note-input"
+          placeholder="状況補足（任意・例：路地裏で小声になっている）"
+          autocomplete="off"
+        />
+        <div class="message-row">
+          <textarea
+            id="messageInput"
+            rows="2"
+            placeholder="相棒に話しかける..."
+            required
+          ></textarea>
+          <button type="submit" id="sendBtn" class="send-btn">送信</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- あらすじ画面 -->
+    <section id="viewSummary" class="view-panel" role="tabpanel" aria-labelledby="tabSummary">
+      <div class="summary-card">
+        <div class="summary-header">
+          <h2>公開あらすじ</h2>
+          <button type="button" id="refreshSummaryBtn" class="sub-btn">再読込</button>
+        </div>
+        <div id="summaryContent" class="summary-content">
+          スプレッドシート／GAS連携後に最新の公開あらすじが表示されます。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
