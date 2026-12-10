@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>クイックトンネル起動・更新手順</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-main">
+      <h1 class="app-title">クイックトンネル起動・更新手順</h1>
+      <a class="sub-btn doc-back-link" href="./index.html">← ポータルへ戻る</a>
+    </div>
+  </header>
+
+  <main class="portal-container">
+    <div class="system-notice">
+      GitHub Pages の公開ページ（<code>talk.html</code>）からローカル Dify へ接続したいときの手順です。<br />
+      ※ 自分のPCだけで開発・テストするときは不要です（ローカルの <code>talk.html</code> をそのまま開けば自動でローカル Dify へ直結します）。
+    </div>
+
+    <!-- Step 1 -->
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">1. ローカル Dify を起動する</h2>
+        <span class="portal-tag">STEP 1</span>
+      </div>
+      <p class="portal-card-desc">
+        Docker 等でローカル Dify が起動していることを確認します（例：<code>http://localhost:80</code>）。
+      </p>
+    </section>
+
+    <!-- Step 2 -->
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">2. クイックトンネルを起動して URL をコピーする</h2>
+        <span class="portal-tag">STEP 2</span>
+      </div>
+      <p class="portal-card-desc">
+        PowerShell 等で以下を実行し、表示された <code>https://xxxx.trycloudflare.com</code> をコピーします。
+      </p>
+      <div class="code-block">
+        <button type="button" class="copy-btn" data-copy="cloudflared tunnel --url http://localhost:80">コピー</button>
+        <pre><code>cloudflared tunnel --url http://localhost:80</code></pre>
+      </div>
+      <div class="doc-note">
+        <strong>注意：</strong><br />
+        ・このウィンドウを閉じたり、PCがスリープ・再起動したりすると URL が無効になります。セッション中は開いたままにしておきます。<br />
+        ・Dify のポート番号が <code>80</code> 以外の場合は、環境に合わせて変更してください。
+      </div>
+    </section>
+
+    <!-- Step 3 -->
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">3. Cloudflare Worker の接続先 URL を更新する</h2>
+        <span class="portal-tag">STEP 3</span>
+      </div>
+      <p class="portal-card-desc">
+        <code>worker</code> フォルダへ移動し、<code>DIFY_API_BASE_URL</code> に新しいトンネル URL を登録します。
+      </p>
+      <div class="code-block">
+        <button type="button" class="copy-btn" data-copy="cd D:\ham_dev\hamap\worker&#10;npx wrangler secret put DIFY_API_BASE_URL">コピー</button>
+        <pre><code>cd D:\ham_dev\hamap\worker
+npx wrangler secret put DIFY_API_BASE_URL</code></pre>
+      </div>
+      <p class="portal-card-desc">
+        プロンプトが出たら、手順2でコピーした <code>https://xxxx.trycloudflare.com</code>（Worker 側の仕様で <code>/v1</code> が必要な場合は末尾に <code>/v1</code> を付けたURL）を貼り付けて Enter を押します。
+      </p>
+    </section>
+
+    <!-- Step 4 -->
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">4. 動作確認</h2>
+        <span class="portal-tag">STEP 4</span>
+      </div>
+      <ol class="doc-list">
+        <li>GitHub Pages の公開ページ（<code>talk.html</code>）を開きます。</li>
+        <li>メッセージを送信し、ローカル Dify からの返答が画面に表示されることを確認します。</li>
+      </ol>
+    </section>
+  </main>
+
+  <script>
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy") || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.textContent;
+          btn.textContent = "コピー完了";
+          setTimeout(() => (btn.textContent = orig), 1500);
+        } catch {
+          btn.textContent = "失敗";
+        }
+      });
+    });
+  </script>
+</body>
+</html>
