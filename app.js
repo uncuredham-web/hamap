@@ -1,10 +1,12 @@
 (() => {
   // =========================================================================
-  // 1. 設定（Cloudflare Worker プロキシ経由でローカルDifyへ接続）
+  // 1. 設定（ローカル直結 / Cloudflare Worker 経由の自動切り替え）
   // =========================================================================
   const CONFIG = {
     // デプロイした Cloudflare Worker のエンドポイント（末尾スラッシュなし）
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
+    // ローカルDify直結時の既定ベースURL（config.local.js で上書き可能）
+    localDifyBaseUrl: "http://localhost/v1",
     // テスト時のユーザー識別子ベース
     userBase: "hamap_tester",
     // Difyからキャラ名が返らない場合のフォールバック（未登録時は charId を表示）
@@ -41,6 +43,54 @@
   const summaryContent = document.getElementById("summaryContent");
 
   let isSending = false;
+
+  function isLocalEnvironment() {
+    return (
+      window.location.protocol === "file:" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1"
+    );
+  }
+
+  function getLocalConfig() {
+    const cfg = window.LOCAL_DIFY_CONFIG;
+    if (!cfg || typeof cfg !== "object") return null;
+    const apiKey = typeof cfg.apiKey === "string" ? cfg.apiKey.trim() : "";
+    if (!apiKey) return null;
+
+    const rawBaseUrl =
+      typeof cfg.baseUrl === "string" && cfg.baseUrl.trim()
+        ? cfg.baseUrl.trim()
+        : CONFIG.localDifyBaseUrl;
+
+    return {
+      baseUrl: rawBaseUrl.replace(/\/+$/, ""),
+      apiKey,
+    };
+  }
+
+  function resolveDifyTarget() {
+    const localCfg = isLocalEnvironment() ? getLocalConfig() : null;
+    if (localCfg) {
+      return {
+        mode: "direct-local",
+        endpoint: `${localCfg.baseUrl}/chat-messages`,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localCfg.apiKey}`,
+        },
+      };
+    }
+
+    const proxyBase = CONFIG.proxyBaseUrl.replace(/\/+$/, "");
+    return {
+      mode: "worker-proxy",
+      endpoint: `${proxyBase}/chat-messages`,
+      headers: {
+        "Content-Type": "application/json",
+      },
+    };
+  }
 
   function updateCharHeaderLabel() {
     charBadge.textContent = hasCharParam
@@ -203,11 +253,10 @@
   }
 
   // =========================================================================
-  // 2. プロキシ経由の Dify API 呼び出し処理（/chat-messages）
+  // 2. Dify API 呼び出し処理（/chat-messages）
   // =========================================================================
   async function sendToDify({ query, charId, extraNote }) {
-    const baseUrl = CONFIG.proxyBaseUrl.replace(/\/+$/, "");
-    const endpoint = `${baseUrl}/chat-messages`;
+    const target = resolveDifyTarget();
 
     const inputs = {
       mode: "chat",
@@ -223,11 +272,9 @@
       user: `${CONFIG.userBase}_${charId}`,
     };
 
-    const res = await fetch(endpoint, {
+    const res = await fetch(target.endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: target.headers,
       body: JSON.stringify(payload),
     });
 
