@@ -379,15 +379,15 @@ body {
   line-height: 1.65;
   color: var(--muted);
 }
-/* ポータル内キャラ選択ボタン用 */
+/* スマホ・PC共通：ポータル内キャラ選択ボタン用 */
 .char-btn-grid {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
 }
 
-.char-link-btn {
+a.char-link-btn {
   display: block;
   padding: 12px 14px;
   border-radius: 8px;
@@ -397,7 +397,13 @@ body {
   text-decoration: none;
 }
 
-.char-link-btn:hover {
+a.char-link-btn:visited,
+a.char-link-btn:hover,
+a.char-link-btn:active {
+  color: var(--text);
+}
+
+a.char-link-btn:hover {
   border-color: var(--accent);
 }
 
@@ -412,9 +418,25 @@ body {
 .char-link-name {
   font-weight: 700;
   font-size: 0.98rem;
+  color: var(--text);
 }
 
 .char-link-sub {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* スマホ幅（600px以下）でヘッダーやカードが少し詰まるときの微調整 */
+@media (max-width: 600px) {
+  .char-btn-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-card-header {
+    flex-wrap: wrap;
+  }
+
+  .app-title {
+    font-size: 1rem;
+  }
 }
