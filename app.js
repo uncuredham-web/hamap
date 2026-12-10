@@ -1,8 +1,10 @@
 (() => {
   // =========================================================================
-  // 1. 設定（ローカル直結 / Cloudflare Worker 経由の自動切り替え）
+  // 1. 設定（ローカル直結 / Cloudflare Worker 経由 / GAS連携）
   // =========================================================================
   const CONFIG = {
+    // GAS ウェブアプリURL（?char_id=... でキャラ情報・public_summary を取得）
+    gasWebAppUrl: "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec",
     // デプロイした Cloudflare Worker のエンドポイント（末尾スラッシュなし）
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
     // ローカルDify直結時の既定ベースURL（config.local.js で上書き可能）
@@ -43,6 +45,8 @@
   const summaryContent = document.getElementById("summaryContent");
 
   let isSending = false;
+  let isLoadingSummary = false;
+  let hasLoadedSummaryOnce = false;
 
   function isLocalEnvironment() {
     return (
@@ -119,6 +123,11 @@
     tabSummary.classList.toggle("is-active", !isChat);
     tabSummary.setAttribute("aria-selected", String(!isChat));
     viewSummary.classList.toggle("is-active", !isChat);
+
+    // あらすじタブを開いたとき、まだ未取得なら自動で読み込む
+    if (!isChat && !hasLoadedSummaryOnce && !isLoadingSummary) {
+      loadCharacterSummary({ silentError: false });
+    }
   }
 
   tabChat.addEventListener("click", () => switchTab("chat"));
@@ -253,7 +262,78 @@
   }
 
   // =========================================================================
-  // 2. Dify API 呼び出し処理（/chat-messages）
+  // 2. GAS からキャラ情報・公開あらすじ（public_summary）を取得
+  // =========================================================================
+  function extractNameFromCcfoliaJson(rawJson) {
+    if (!rawJson) return "";
+    try {
+      const parsed = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+      const name = parsed?.data?.name;
+      return typeof name === "string" ? name.trim() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function loadCharacterSummary({ silentError = true } = {}) {
+    if (!summaryContent || isLoadingSummary) return;
+
+    const baseUrl = String(CONFIG.gasWebAppUrl || "").trim();
+    if (!baseUrl || baseUrl.includes("あなたのデプロイID")) {
+      if (!silentError) {
+        summaryContent.textContent = "GASのウェブアプリURL（CONFIG.gasWebAppUrl）が未設定です。";
+      }
+      return;
+    }
+
+    isLoadingSummary = true;
+    if (refreshSummaryBtn) {
+      refreshSummaryBtn.disabled = true;
+      refreshSummaryBtn.textContent = "読込中...";
+    }
+    if (!hasLoadedSummaryOnce) {
+      summaryContent.textContent = "公開あらすじを読み込み中です...";
+    }
+
+    try {
+      const url = `${baseUrl}?char_id=${encodeURIComponent(charId)}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const json = await res.json();
+      if (!json.ok || !json.data) {
+        throw new Error(json.error || "キャラクターデータの取得に失敗しました");
+      }
+
+      // ccfolia_json 内のキャラ名があれば初期表示名に反映（Dify応答で上書き可能）
+      const sheetCharName = extractNameFromCcfoliaJson(json.data.ccfolia_json);
+      if (sheetCharName) {
+        currentAssistantName = sheetCharName;
+        updateCharHeaderLabel();
+      }
+
+      const summaryText = String(json.data.public_summary ?? "").trim();
+      summaryContent.textContent =
+        summaryText || `まだ公開あらすじはありません（対象: ${currentAssistantName}）。`;
+      hasLoadedSummaryOnce = true;
+    } catch (err) {
+      console.error("あらすじ取得エラー:", err);
+      if (!silentError || !hasLoadedSummaryOnce) {
+        summaryContent.textContent = `公開あらすじの読み込みに失敗しました: ${err.message}`;
+      }
+    } finally {
+      isLoadingSummary = false;
+      if (refreshSummaryBtn) {
+        refreshSummaryBtn.disabled = false;
+        refreshSummaryBtn.textContent = "再読込";
+      }
+    }
+  }
+
+  // =========================================================================
+  // 3. Dify API 呼び出し処理（/chat-messages）
   // =========================================================================
   async function sendToDify({ query, charId, extraNote }) {
     const target = resolveDifyTarget();
@@ -342,6 +422,9 @@
   });
 
   refreshSummaryBtn.addEventListener("click", () => {
-    summaryContent.textContent = `対象キャラ（${charId} / ${currentAssistantName}）の公開あらすじ表示は、GAS連携時に実装予定です。`;
+    loadCharacterSummary({ silentError: false });
   });
+
+  // ページ表示時に裏側でキャラ名・公開あらすじを取得しておく
+  loadCharacterSummary({ silentError: true });
 })();
