@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>セッション支援ポータル</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    .portal-container {
+      max-width: 720px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .portal-card {
+      display: block;
+      padding: 18px 20px;
+      border: 1px solid #d0d7de;
+      border-radius: 10px;
+      background: #ffffff;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .portal-card:hover {
+      transform: translateY(-2px);
+      border-color: #4f46e5;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    .portal-card.is-coming-soon {
+      opacity: 0.65;
+      pointer-events: none;
+      border-style: dashed;
+    }
+    .portal-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .portal-card-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .portal-tag {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-weight: 600;
+    }
+    .portal-tag.is-dev {
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+    .portal-card-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-main">
+      <h1 class="app-title">セッション支援ポータル</h1>
+      <span class="char-badge">SW2.5 支援メニュー</span>
+    </div>
+  </header>
+
+  <main class="portal-container">
+    <!-- 相棒トーク -->
+    <a class="portal-card" href="./talk.html">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">相棒トーク</h2>
+        <span class="portal-tag">PL / セッション用</span>
+      </div>
+      <p class="portal-card-desc">
+        相棒キャラや代理NPCとの会話・判定提案・公開あらすじの確認を行います（<code>?char=</code> 指定対応）。
+      </p>
+    </a>
+
+    <!-- クイックトンネル手順 -->
+    <a class="portal-card" href="./QUICK_TUNNEL.md">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">クイックトンネル起動・更新手順</h2>
+        <span class="portal-tag is-dev">運用メモ</span>
+      </div>
+      <p class="portal-card-desc">
+        オンライン卓や外部共有時に、ローカルDifyを外部公開するための手順書（QUICK_TUNNEL.md）を開きます。
+      </p>
+    </a>
+
+    <!-- 将来追加予定：GM用ページ -->
+    <div class="portal-card is-coming-soon" aria-disabled="true">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">GM用ページ（準備中）</h2>
+        <span class="portal-tag is-dev">今後追加</span>
+      </div>
+      <p class="portal-card-desc">
+        公開あらすじの更新やNPC設定・セッション進行補助を行うGM向け画面を追加予定です。
+      </p>
+    </div>
+  </main>
+</body>
+</html>
