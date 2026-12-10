@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>はまっぷ (hamap)</title>
+  <title>相棒トーク</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-main">
-      <h1 class="app-title">はまっぷ</h1>
+      <h1 class="app-title">相棒トーク</h1>
       <span id="charBadge" class="char-badge">char: 未指定</span>
     </div>
     <nav class="tab-bar" role="tablist" aria-label="画面切り替え">
@@ -21,12 +21,7 @@
   <main class="app-main">
     <!-- 会話画面 -->
     <section id="viewChat" class="view-panel is-active" role="tabpanel" aria-labelledby="tabChat">
-      <div id="chatLog" class="chat-log" aria-live="polite">
-        <div class="system-notice">
-          <code>?char=aibo_a</code> のようにURLクエリを指定して相棒を呼び出せます。
-        </div>
-      </div>
-
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
       <form id="chatForm" class="chat-form">
         <input
           id="extraNoteInput"

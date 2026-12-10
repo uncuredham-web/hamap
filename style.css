@@ -213,3 +213,35 @@ body {
   margin: 0;
   font-size: 1rem;
 }
+
+.msg-wrapper {
+  display: flex;
+  flex-direction: column;
+  max-width: 85%;
+  gap: 3px;
+}
+
+.msg-wrapper.user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.msg-wrapper.assistant {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.speaker-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.msg-wrapper .msg {
+  max-width: 100%;
+}
+
+.msg.is-typing {
+  color: var(--muted);
+  letter-spacing: 0.15em;
+}
