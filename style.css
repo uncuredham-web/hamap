@@ -245,3 +245,75 @@ body {
   color: var(--muted);
   letter-spacing: 0.15em;
 }
+
+/* ポータル画面（index.html）用 */
+.portal-container {
+  width: 100%;
+  max-width: 720px;
+  margin: 20px auto;
+  padding: 0 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.portal-card {
+  display: block;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.portal-card:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.portal-card.is-coming-soon {
+  opacity: 0.55;
+  pointer-events: none;
+  border-style: dashed;
+}
+
+.portal-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.portal-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.portal-tag {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.portal-tag.is-dev {
+  color: var(--muted);
+}
+
+.portal-card-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.portal-card-desc code {
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
