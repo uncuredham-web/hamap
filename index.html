@@ -15,16 +15,22 @@
   </header>
 
   <main class="portal-container">
-    <a class="portal-card" href="./talk.html">
+    <!-- 相棒・代理NPC一覧（スプレッドシートから自動生成） -->
+    <section class="doc-card">
       <div class="portal-card-header">
-        <h2 class="portal-card-title">相棒トーク</h2>
+        <h2 class="portal-card-title">相棒トーク（キャラクター選択）</h2>
         <span class="portal-tag">PL / セッション用</span>
       </div>
       <p class="portal-card-desc">
-        相棒キャラや代理NPCとの会話・判定提案・公開あらすじの確認を行います（<code>?char=</code> 指定対応）。
+        会話したい相棒キャラ・代理NPCを選ぶと、該当キャラのトーク画面へ移動します。
       </p>
-    </a>
 
+      <div id="charButtonList" class="char-btn-grid">
+        <div class="system-notice">キャラクター一覧を読み込み中...</div>
+      </div>
+    </section>
+
+    <!-- クイックトンネル手順 -->
     <a class="portal-card" href="./quick-tunnel.html">
       <div class="portal-card-header">
         <h2 class="portal-card-title">クイックトンネル起動・更新手順</h2>
@@ -35,6 +41,7 @@
       </p>
     </a>
 
+    <!-- 将来追加予定：GM用ページ -->
     <div class="portal-card is-coming-soon" aria-disabled="true">
       <div class="portal-card-header">
         <h2 class="portal-card-title">GM用ページ（準備中）</h2>
@@ -45,5 +52,74 @@
       </p>
     </div>
   </main>
+
+  <script>
+    // ★ ここにGASのウェブアプリURL（/exec）を設定
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec";
+
+    const ROLE_LABELS = {
+      partner: "相棒",
+      proxy: "代理NPC"
+    };
+
+    async function loadCharacterButtons() {
+      const container = document.getElementById("charButtonList");
+
+      try {
+        const url = `${GAS_WEBAPP_URL}?mode=list`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const json = await res.json();
+        if (!json.ok || !Array.isArray(json.characters)) {
+          throw new Error(json.error || "一覧データの取得に失敗しました");
+        }
+
+        if (json.characters.length === 0) {
+          container.innerHTML = `<div class="system-notice">登録されているキャラクターがいません。</div>`;
+          return;
+        }
+
+        container.innerHTML = "";
+        json.characters.forEach((char) => {
+          const link = document.createElement("a");
+          link.className = "char-link-btn";
+          link.href = `./talk.html?char=${encodeURIComponent(char.char_id)}`;
+
+          const roleLabel = ROLE_LABELS[char.role_type] || char.role_type || "NPC";
+          const subText = char.memo || char.char_id;
+
+          link.innerHTML = `
+            <div class="char-link-top">
+              <span class="char-link-name">${escapeHtml(char.name)}</span>
+              <span class="portal-tag">${escapeHtml(roleLabel)}</span>
+            </div>
+            <div class="char-link-sub">${escapeHtml(subText)}</div>
+          `;
+          container.appendChild(link);
+        });
+      } catch (err) {
+        container.innerHTML = `
+          <div class="system-notice">
+            一覧の読み込みに失敗しました（${escapeHtml(err.message)}）。<br />
+            <a href="./talk.html" style="color: var(--accent);">デフォルト画面（talk.html）を開く</a>
+          </div>
+        `;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    loadCharacterButtons();
+  </script>
 </body>
 </html>

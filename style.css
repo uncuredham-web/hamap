@@ -379,3 +379,42 @@ body {
   line-height: 1.65;
   color: var(--muted);
 }
+/* ポータル内キャラ選択ボタン用 */
+.char-btn-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.char-link-btn {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.char-link-btn:hover {
+  border-color: var(--accent);
+}
+
+.char-link-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.char-link-name {
+  font-weight: 700;
+  font-size: 0.98rem;
+}
+
+.char-link-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
