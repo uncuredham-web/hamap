@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GM用 情報差し込み</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-main">
+      <h1 class="app-title">GM用 情報差し込み</h1>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <span id="targetModeBadge" class="char-badge">接続先: 確認中</span>
+        <a href="./index.html" class="sub-btn" style="text-decoration: none;">ポータルへ戻る</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-container">
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">スレッド文脈への情報差し込み（裏ルート）</h2>
+        <span class="portal-tag">GM操作</span>
+      </div>
+      <p class="portal-card-desc">
+        PLから受け取った <code>conversation_id</code> 宛てに、判定結果や調査結果・秘密を差し込みます。差し込み内容はPL画面には表示されず、次のPLからの問いかけ時にAIが「自分の知識・結果」として自然に返答します。
+      </p>
+
+      <form id="injectForm" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px;">
+            <span>対象キャラクター</span>
+            <select id="charSelect" class="extra-note-input">
+              <option value="aibo_a">aibo_a（レオン）</option>
+              <option value="aibo_b">aibo_b（こころ）</option>
+              <option value="proxy_pc1">proxy_pc1（ガレス）</option>
+            </select>
+          </label>
+
+          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px;">
+            <span>差し込み種別</span>
+            <select id="injectTypeSelect" class="extra-note-input">
+              <option value="check_result">判定結果・調査結果</option>
+              <option value="secret_fact">秘密・思い出した事実</option>
+              <option value="situation_note">状況変化・補足</option>
+            </select>
+          </label>
+        </div>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>会話ID（conversation_id）</span>
+          <input
+            id="conversationIdInput"
+            type="text"
+            class="extra-note-input"
+            placeholder="PLからコピーした conversation_id を貼り付け"
+            autocomplete="off"
+            required
+          />
+        </label>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>対象行動・前提（任意・例：〇〇の調査／目標値12 達成値15 成功）</span>
+          <input
+            id="contextLabelInput"
+            type="text"
+            class="extra-note-input"
+            placeholder="例：棚の奥を調べた判定（成功）"
+            autocomplete="off"
+          />
+        </label>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>差し込む事実・結果</span>
+          <textarea
+            id="factInput"
+            rows="3"
+            placeholder="例：調べてみた結果、隠し扉の鍵は古い燭台の裏に隠されていた。"
+            required
+          ></textarea>
+        </label>
+
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="submit" id="injectSubmitBtn" class="send-btn">情報を差し込む</button>
+          <button type="button" id="clearHistoryBtn" class="sub-btn">差し込み履歴をクリア</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="doc-card" style="margin-top: 16px;">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">差し込み実行ログ（GM確認用）</h2>
+        <span class="portal-tag is-dev">裏ルート履歴</span>
+      </div>
+      <div id="injectLog" class="chat-log" aria-live="polite" style="min-height: 140px; max-height: 360px;">
+        <div class="system-notice">まだ情報の差し込みは行われていません。</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./config.local.js"></script>
+  <script src="./gm-inject.js"></script>
+</body>
+</html>
