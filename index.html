@@ -22,7 +22,7 @@
         <span class="portal-tag">PL / セッション用</span>
       </div>
       <p class="portal-card-desc">
-        会話したい相棒キャラ・代理NPCを選ぶと、該当キャラのトーク画面へ移動します。
+        会話したいキャラクターを選ぶと、該当キャラのトーク画面へ移動します。
       </p>
 
       <div id="charButtonList" class="char-btn-grid">
@@ -54,7 +54,6 @@
   </main>
 
   <script>
-    // ★ ここにGASのウェブアプリURL（/exec）を設定
     const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec";
 
     const ROLE_LABELS = {
@@ -84,19 +83,18 @@
 
         container.innerHTML = "";
         json.characters.forEach((char) => {
+          const displayName = char.char_name || char.name || char.char_id;
+          const roleLabel = ROLE_LABELS[char.role_type] || char.role_type || "NPC";
+
           const link = document.createElement("a");
           link.className = "char-link-btn";
           link.href = `./talk.html?char=${encodeURIComponent(char.char_id)}`;
 
-          const roleLabel = ROLE_LABELS[char.role_type] || char.role_type || "NPC";
-          const subText = char.memo || char.char_id;
-
           link.innerHTML = `
             <div class="char-link-top">
-              <span class="char-link-name">${escapeHtml(char.name)}</span>
+              <span class="char-link-name">${escapeHtml(displayName)}</span>
               <span class="portal-tag">${escapeHtml(roleLabel)}</span>
             </div>
-            <div class="char-link-sub">${escapeHtml(subText)}</div>
           `;
           container.appendChild(link);
         });

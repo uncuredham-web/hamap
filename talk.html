@@ -10,11 +10,16 @@
   <header class="app-header">
     <div class="header-main">
       <h1 class="app-title">相棒トーク</h1>
-      <span id="charBadge" class="char-badge">char: 未指定</span>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <span id="charBadge" class="char-badge">char: 未指定</span>
+        <span id="convIdBadge" class="char-badge" title="GM共有用の会話ID">conv: 未発行</span>
+        <button type="button" id="copyConvIdBtn" class="sub-btn" disabled>IDコピー</button>
+        <button type="button" id="resetChatBtn" class="sub-btn">会話リセット</button>
+      </div>
     </div>
     <nav class="tab-bar" role="tablist" aria-label="画面切り替え">
       <button id="tabChat" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="chat">会話</button>
-      <button id="tabSummary" class="tab-btn" role="tab" aria-selected="false" data-tab="summary">あらすじ</button>
+      <button id="tabSheet" class="tab-btn" role="tab" aria-selected="false" data-tab="sheet">キャラシート</button>
     </nav>
   </header>
 
@@ -42,21 +47,42 @@
       </form>
     </section>
 
-    <!-- あらすじ画面 -->
-    <section id="viewSummary" class="view-panel" role="tabpanel" aria-labelledby="tabSummary">
-      <div class="summary-card">
-        <div class="summary-header">
-          <h2>公開あらすじ</h2>
-          <button type="button" id="refreshSummaryBtn" class="sub-btn">再読込</button>
+    <!-- キャラシート画面（印刷用URLフレーム） -->
+    <section id="viewSheet" class="view-panel" role="tabpanel" aria-labelledby="tabSheet">
+      <div class="summary-card" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+        <div class="summary-header" style="padding-bottom: 10px;">
+          <h2>キャラクターシート</h2>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <a
+              id="externalSheetLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="sub-btn"
+              style="display: none; text-decoration: none;"
+            >別タブで開く</a>
+            <button type="button" id="refreshSheetBtn" class="sub-btn">再読込</button>
+          </div>
         </div>
-        <div id="summaryContent" class="summary-content">
-          公開あらすじを読み込み中です...
+
+        <div id="sheetNotice" class="system-notice" style="display: none; margin: 0 16px 10px;"></div>
+
+        <div style="flex: 1; min-height: 540px; padding: 0 16px 16px;">
+          <iframe
+            id="printSheetFrame"
+            src=""
+            title="印刷用キャラクターシート"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            style="width: 100%; height: 100%; min-height: 540px; border: 1px solid var(--border, #3a3f4b); border-radius: 6px; background: #fff; display: none;"
+          ></iframe>
         </div>
       </div>
     </section>
   </main>
 
   <script src="./config.local.js"></script>
+  <script src="./sheet-renderer.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
   // 1. 設定（ローカル直結 / Cloudflare Worker 経由 / GAS連携）
   // =========================================================================
   const CONFIG = {
-    // GAS ウェブアプリURL（?char_id=... でキャラ情報・public_summary を取得）
+    // GAS ウェブアプリURL（?char_id=... でキャラ情報を取得）
     gasWebAppUrl: "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec",
     // デプロイした Cloudflare Worker のエンドポイント（末尾スラッシュなし）
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
@@ -11,10 +11,11 @@
     localDifyBaseUrl: "http://localhost/v1",
     // テスト時のユーザー識別子ベース
     userBase: "hamap_tester",
-    // Difyからキャラ名が返らない場合のフォールバック（未登録時は charId を表示）
+    // GAS/Difyからキャラ名が返らない場合のフォールバック
     charNames: {
       aibo_a: "レオン",
-      aibo_b: "フィオ",
+      aibo_b: "こころ",
+      proxy_pc1: "ガレス",
     },
     // 送信中の代替文字列
     typingPlaceholder: "…",
@@ -26,27 +27,32 @@
   const charId = hasCharParam ? rawChar.trim() : "aibo_a";
 
   let currentAssistantName = CONFIG.charNames[charId] || charId;
+  let currentChatPalette = "";
+  let copyFeedbackTimer = null;
 
   const STORAGE_KEYS = {
     conversationId: `hamap_dify_conv_${charId}`,
   };
 
   const charBadge = document.getElementById("charBadge");
+  const convIdBadge = document.getElementById("convIdBadge");
+  const copyConvIdBtn = document.getElementById("copyConvIdBtn");
+  const resetChatBtn = document.getElementById("resetChatBtn");
   const tabChat = document.getElementById("tabChat");
-  const tabSummary = document.getElementById("tabSummary");
+  const tabSheet = document.getElementById("tabSheet");
   const viewChat = document.getElementById("viewChat");
-  const viewSummary = document.getElementById("viewSummary");
+  const viewSheet = document.getElementById("viewSheet");
   const chatForm = document.getElementById("chatForm");
   const chatLog = document.getElementById("chatLog");
   const messageInput = document.getElementById("messageInput");
   const extraNoteInput = document.getElementById("extraNoteInput");
   const sendBtn = document.getElementById("sendBtn");
-  const refreshSummaryBtn = document.getElementById("refreshSummaryBtn");
-  const summaryContent = document.getElementById("summaryContent");
+  const refreshSheetBtn = document.getElementById("refreshSheetBtn");
+  const printSheetFrame = document.getElementById("printSheetFrame");
+  const externalSheetLink = document.getElementById("externalSheetLink");
+  const sheetNotice = document.getElementById("sheetNotice");
 
   let isSending = false;
-  let isLoadingSummary = false;
-  let hasLoadedSummaryOnce = false;
 
   function isLocalEnvironment() {
     return (
@@ -102,7 +108,85 @@
       : `char: 未指定（既定: ${charId} / ${currentAssistantName}）`;
   }
 
+  function formatShortConvId(convId) {
+    if (!convId) return "";
+    if (convId.length <= 18) return convId;
+    return `${convId.slice(0, 8)}…${convId.slice(-6)}`;
+  }
+
+  function syncConversationUi() {
+    const convId = getConversationId();
+    if (convIdBadge) {
+      if (convId) {
+        convIdBadge.textContent = `conv: ${formatShortConvId(convId)}`;
+        convIdBadge.title = `会話ID（クリックまたはボタンでコピー）: ${convId}`;
+      } else {
+        convIdBadge.textContent = "conv: 未発行";
+        convIdBadge.title = "初回送信後に会話IDが発行されます";
+      }
+    }
+    if (copyConvIdBtn) {
+      copyConvIdBtn.disabled = !convId;
+    }
+  }
+
+  function setCopyButtonLabel(label) {
+    if (!copyConvIdBtn) return;
+    copyConvIdBtn.textContent = label;
+    if (copyFeedbackTimer) {
+      clearTimeout(copyFeedbackTimer);
+    }
+    copyFeedbackTimer = setTimeout(() => {
+      copyConvIdBtn.textContent = "IDコピー";
+    }, 1500);
+  }
+
+  async function copyTextToClipboard(text) {
+    if (!text) return false;
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    textarea.style.pointerEvents = "none";
+    document.body.appendChild(textarea);
+    textarea.select();
+
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } finally {
+      document.body.removeChild(textarea);
+    }
+    return copied;
+  }
+
   updateCharHeaderLabel();
+  syncConversationUi();
+
+  const sheetController = window.HamapSheetRenderer?.createController({
+    charId,
+    getFallbackName: () => currentAssistantName,
+    onCharacterDataLoaded: ({ charName, chatPalette }) => {
+      if (charName) {
+        currentAssistantName = charName;
+        updateCharHeaderLabel();
+      }
+      if (typeof chatPalette === "string") {
+        currentChatPalette = chatPalette;
+      }
+    },
+    gasWebAppUrl: CONFIG.gasWebAppUrl,
+    printFrameEl: printSheetFrame,
+    externalSheetLinkEl: externalSheetLink,
+    sheetNoticeEl: sheetNotice,
+    refreshButtons: [refreshSheetBtn],
+  });
 
   function getConversationId() {
     return localStorage.getItem(STORAGE_KEYS.conversationId) || "";
@@ -111,27 +195,33 @@
   function setConversationId(id) {
     if (id) {
       localStorage.setItem(STORAGE_KEYS.conversationId, id);
+      syncConversationUi();
     }
+  }
+
+  function clearConversationId() {
+    localStorage.removeItem(STORAGE_KEYS.conversationId);
+    syncConversationUi();
   }
 
   function switchTab(target) {
     const isChat = target === "chat";
-    tabChat.classList.toggle("is-active", isChat);
-    tabChat.setAttribute("aria-selected", String(isChat));
-    viewChat.classList.toggle("is-active", isChat);
 
-    tabSummary.classList.toggle("is-active", !isChat);
-    tabSummary.setAttribute("aria-selected", String(!isChat));
-    viewSummary.classList.toggle("is-active", !isChat);
+    tabChat?.classList.toggle("is-active", isChat);
+    tabChat?.setAttribute("aria-selected", String(isChat));
+    viewChat?.classList.toggle("is-active", isChat);
 
-    // あらすじタブを開いたとき、まだ未取得なら自動で読み込む
-    if (!isChat && !hasLoadedSummaryOnce && !isLoadingSummary) {
-      loadCharacterSummary({ silentError: false });
+    tabSheet?.classList.toggle("is-active", !isChat);
+    tabSheet?.setAttribute("aria-selected", String(!isChat));
+    viewSheet?.classList.toggle("is-active", !isChat);
+
+    if (!isChat) {
+      sheetController?.ensureLoadedOnTabOpen();
     }
   }
 
-  tabChat.addEventListener("click", () => switchTab("chat"));
-  tabSummary.addEventListener("click", () => switchTab("summary"));
+  tabChat?.addEventListener("click", () => switchTab("chat"));
+  tabSheet?.addEventListener("click", () => switchTab("sheet"));
 
   function scrollToBottom() {
     chatLog.scrollTop = chatLog.scrollHeight;
@@ -262,85 +352,16 @@
   }
 
   // =========================================================================
-  // 2. GAS からキャラ情報・公開あらすじ（public_summary）を取得
+  // 2. Dify API 呼び出し処理（/chat-messages）
   // =========================================================================
-  function extractNameFromCcfoliaJson(rawJson) {
-    if (!rawJson) return "";
-    try {
-      const parsed = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
-      const name = parsed?.data?.name;
-      return typeof name === "string" ? name.trim() : "";
-    } catch (_) {
-      return "";
-    }
-  }
-
-  async function loadCharacterSummary({ silentError = true } = {}) {
-    if (!summaryContent || isLoadingSummary) return;
-
-    const baseUrl = String(CONFIG.gasWebAppUrl || "").trim();
-    if (!baseUrl || baseUrl.includes("あなたのデプロイID")) {
-      if (!silentError) {
-        summaryContent.textContent = "GASのウェブアプリURL（CONFIG.gasWebAppUrl）が未設定です。";
-      }
-      return;
-    }
-
-    isLoadingSummary = true;
-    if (refreshSummaryBtn) {
-      refreshSummaryBtn.disabled = true;
-      refreshSummaryBtn.textContent = "読込中...";
-    }
-    if (!hasLoadedSummaryOnce) {
-      summaryContent.textContent = "公開あらすじを読み込み中です...";
-    }
-
-    try {
-      const url = `${baseUrl}?char_id=${encodeURIComponent(charId)}`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const json = await res.json();
-      if (!json.ok || !json.data) {
-        throw new Error(json.error || "キャラクターデータの取得に失敗しました");
-      }
-
-      // ccfolia_json 内のキャラ名があれば初期表示名に反映（Dify応答で上書き可能）
-      const sheetCharName = extractNameFromCcfoliaJson(json.data.ccfolia_json);
-      if (sheetCharName) {
-        currentAssistantName = sheetCharName;
-        updateCharHeaderLabel();
-      }
-
-      const summaryText = String(json.data.public_summary ?? "").trim();
-      summaryContent.textContent =
-        summaryText || `まだ公開あらすじはありません（対象: ${currentAssistantName}）。`;
-      hasLoadedSummaryOnce = true;
-    } catch (err) {
-      console.error("あらすじ取得エラー:", err);
-      if (!silentError || !hasLoadedSummaryOnce) {
-        summaryContent.textContent = `公開あらすじの読み込みに失敗しました: ${err.message}`;
-      }
-    } finally {
-      isLoadingSummary = false;
-      if (refreshSummaryBtn) {
-        refreshSummaryBtn.disabled = false;
-        refreshSummaryBtn.textContent = "再読込";
-      }
-    }
-  }
-
-  // =========================================================================
-  // 3. Dify API 呼び出し処理（/chat-messages）
-  // =========================================================================
-  async function sendToDify({ query, charId, extraNote }) {
+  async function sendToDify({ query, charId, extraNote, chatPalette }) {
     const target = resolveDifyTarget();
 
     const inputs = {
       mode: "chat",
       char_id: charId,
+      char_name: currentAssistantName,
+      chat_palette: chatPalette || "",
       extra_note: extraNote || "",
     };
 
@@ -393,6 +414,7 @@
         query: text,
         charId,
         extraNote: note,
+        chatPalette: currentChatPalette,
       });
       replaceTypingWithAssistantMessage(typingWrapper, answer);
     } catch (err) {
@@ -406,6 +428,35 @@
       messageInput.focus();
     }
   }
+
+  copyConvIdBtn?.addEventListener("click", async () => {
+    const convId = getConversationId();
+    if (!convId) return;
+
+    try {
+      const ok = await copyTextToClipboard(convId);
+      if (ok) {
+        setCopyButtonLabel("コピー済み");
+      } else {
+        setCopyButtonLabel("コピー失敗");
+        appendSystemNotice(`会話IDの自動コピーに失敗しました。手動で控えてください: ${convId}`);
+      }
+    } catch (err) {
+      console.error(err);
+      setCopyButtonLabel("コピー失敗");
+      appendSystemNotice(`会話IDのコピー中にエラーが発生しました: ${convId}`);
+    }
+  });
+
+  resetChatBtn?.addEventListener("click", () => {
+    if (isSending) return;
+    if (!confirm(`${currentAssistantName}との会話履歴をリセットしますか？`)) return;
+
+    clearConversationId();
+    chatLog.innerHTML = "";
+    appendSystemNotice("会話履歴をリセットしました（新しい会話として開始します）。");
+    messageInput.focus();
+  });
 
   messageInput.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
@@ -421,10 +472,10 @@
     submitMessage();
   });
 
-  refreshSummaryBtn.addEventListener("click", () => {
-    loadCharacterSummary({ silentError: false });
+  refreshSheetBtn?.addEventListener("click", () => {
+    sheetController?.load({ silentError: false });
   });
 
-  // ページ表示時に裏側でキャラ名・公開あらすじを取得しておく
-  loadCharacterSummary({ silentError: true });
+  // ページ表示時に裏側でキャラ情報（char_name / print_url / chat_palette）を取得しておく
+  sheetController?.load({ silentError: true });
 })();
