@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GM用 情報差し込み</title>
+  <title>GM用操作パネル</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-main">
-      <h1 class="app-title">GM用 情報差し込み</h1>
+      <h1 class="app-title">GM用操作パネル</h1>
       <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
         <span id="targetModeBadge" class="char-badge">接続先: 確認中</span>
         <a href="./index.html" class="sub-btn" style="text-decoration: none;">ポータルへ戻る</a>
@@ -18,10 +18,116 @@
   </header>
 
   <main class="portal-container">
+    <!-- ===================================================================
+         1. 全体チャットへのAI発言キック（Discord連携）
+         =================================================================== -->
     <section class="doc-card">
       <div class="portal-card-header">
+        <h2 class="portal-card-title">全体チャットへのAI発言キック（Discord）</h2>
+        <span class="portal-tag">全体チャットWorker</span>
+      </div>
+      <p class="portal-card-desc">
+        Discordのチャンネル／スレッドの直近ログを取得し、指定したAIキャラクターに順番に発言させます。ポータル画面で「② クイックトンネル」を設定した状態で実行してください。
+      </p>
+
+      <form id="groupKickForm" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>全体チャットWorker URL（hamap-group-kick）</span>
+          <input
+            id="groupKickWorkerUrlInput"
+            type="url"
+            class="extra-note-input"
+            placeholder="https://hamap-group-kick.あなたのサブドメイン.workers.dev"
+            autocomplete="off"
+            required
+          />
+        </label>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px;">
+            <span>チャンネルID（channel_id）</span>
+            <input
+              id="discordChannelIdInput"
+              type="text"
+              class="extra-note-input"
+              placeholder="例：1234567890123456789"
+              autocomplete="off"
+            />
+          </label>
+
+          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px;">
+            <span>スレッドID（thread_id・スレッド運用時は優先）</span>
+            <input
+              id="discordThreadIdInput"
+              type="text"
+              class="extra-note-input"
+              placeholder="例：2345678901234567890"
+              autocomplete="off"
+            />
+          </label>
+
+          <label style="display: flex; flex-direction: column; gap: 4px; width: 120px;">
+            <span>取得ログ件数</span>
+            <input
+              id="logLimitInput"
+              type="number"
+              class="extra-note-input"
+              min="1"
+              max="100"
+              value="20"
+            />
+          </label>
+        </div>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>この場にいるメンバー一覧（party_members・読点区切り）</span>
+          <input
+            id="partyMembersInput"
+            type="text"
+            class="extra-note-input"
+            value="カイト、セシル、レオン、こころ、ガレス"
+            placeholder="例：カイト、セシル、レオン、こころ"
+            autocomplete="off"
+          />
+        </label>
+
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <span>発言させるAIキャラクター（複数選択可・上から順に発言）</span>
+          <div
+            id="groupKickTargetList"
+            style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border, #333); border-radius: 8px;"
+          >
+            <div class="system-notice">キャラクター一覧を読み込み中...</div>
+          </div>
+        </div>
+
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>全体共通のGM補足・状況指示（任意）</span>
+          <textarea
+            id="groupCommonNoteInput"
+            rows="2"
+            placeholder="例：疎通確認テストです。周囲を警戒しつつ一言反応してください。"
+          ></textarea>
+        </label>
+
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <button type="submit" id="groupKickSubmitBtn" class="send-btn">選択したAIを発言させる</button>
+          <button type="button" id="clearGroupKickLogBtn" class="sub-btn">実行ログをクリア</button>
+        </div>
+      </form>
+
+      <div id="groupKickLog" class="chat-log" aria-live="polite" style="margin-top: 12px; min-height: 120px; max-height: 360px;">
+        <div class="system-notice">まだ全体チャットへのAIキックは実行されていません。</div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         2. 既存：スレッド文脈への情報差し込み（裏ルート）
+         =================================================================== -->
+    <section class="doc-card" style="margin-top: 16px;">
+      <div class="portal-card-header">
         <h2 class="portal-card-title">スレッド文脈への情報差し込み（裏ルート）</h2>
-        <span class="portal-tag">GM操作</span>
+        <span class="portal-tag">個別トーク用</span>
       </div>
       <p class="portal-card-desc">
         PLから受け取った <code>conversation_id</code> 宛てに、判定結果や調査結果・秘密を差し込みます。差し込み内容はPL画面には表示されず、次のPLからの問いかけ時にAIが「自分の知識・結果」として自然に返答します。
@@ -100,6 +206,7 @@
   </main>
 
   <script src="./config.local.js"></script>
+  <script src="./conn-config.js"></script>
   <script src="./gm-inject.js"></script>
 </body>
 </html>
