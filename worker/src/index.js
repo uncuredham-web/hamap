@@ -31,12 +31,12 @@ export default {
       );
     }
 
-    const baseUrl = (env.DIFY_API_BASE_URL || "").trim().replace(/\/+$/, "");
+    const defaultBaseUrl = (env.DIFY_API_BASE_URL || "").trim().replace(/\/+$/, "");
     const apiKey = (env.DIFY_API_KEY || "").trim();
 
-    if (!baseUrl || !apiKey) {
+    if (!apiKey) {
       return new Response(
-        JSON.stringify({ error: "Missing DIFY_API_BASE_URL or DIFY_API_KEY" }),
+        JSON.stringify({ error: "Missing DIFY_API_KEY" }),
         {
           status: 500,
           headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
@@ -44,7 +44,7 @@ export default {
       );
     }
 
-try {
+    try {
       const reqUrl = new URL(request.url);
       let targetPath = reqUrl.pathname;
 
@@ -54,9 +54,61 @@ try {
         targetPath = `/v1${targetPath.startsWith("/") ? "" : "/"}${targetPath}`;
       }
 
-      const targetUrl = `${baseUrl.replace(/\/v1$/, "")}${targetPath}${reqUrl.search}`;
       const bodyText = await request.text();
-      
+      let parsedBody = null;
+      try {
+        parsedBody = JSON.parse(bodyText);
+      } catch {
+        parsedBody = null;
+      }
+
+      const inputs = parsedBody && typeof parsedBody.inputs === "object" && parsedBody.inputs !== null
+        ? parsedBody.inputs
+        : {};
+
+      const connMode = typeof inputs.connection_mode === "string" ? inputs.connection_mode.trim() : "";
+      const rawTunnelUrl = typeof inputs.tunnel_url === "string" ? inputs.tunnel_url.trim().replace(/\/+$/, "") : "";
+
+      let activeBaseUrl = defaultBaseUrl;
+      if (connMode === "tunnel" && rawTunnelUrl) {
+        let parsedTunnel;
+        try {
+          parsedTunnel = new URL(rawTunnelUrl);
+        } catch {
+          return new Response(
+            JSON.stringify({ error: "Invalid tunnel_url" }),
+            {
+              status: 400,
+              headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
+            }
+          );
+        }
+
+        if (parsedTunnel.protocol !== "https:") {
+          return new Response(
+            JSON.stringify({ error: "tunnel_url must use https:" }),
+            {
+              status: 400,
+              headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
+            }
+          );
+        }
+
+        activeBaseUrl = `${parsedTunnel.origin}${parsedTunnel.pathname.replace(/\/+$/, "")}`;
+      }
+
+      if (!activeBaseUrl) {
+        return new Response(
+          JSON.stringify({ error: "Missing DIFY_API_BASE_URL or tunnel_url" }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
+          }
+        );
+      }
+
+      const targetUrl = `${activeBaseUrl.replace(/\/v1$/, "")}${targetPath}${reqUrl.search}`;
+
       const upstreamRes = await fetch(targetUrl, {
         method: "POST",
         headers: {

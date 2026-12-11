@@ -31,64 +31,37 @@
   let isSubmitting = false;
   let hasLoggedAny = false;
 
-  function isLocalEnvironment() {
-    return (
-      window.location.protocol === "file:" ||
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1"
-    );
-  }
-
-  function getLocalConfig() {
-    const cfg = window.LOCAL_DIFY_CONFIG;
-    if (!cfg || typeof cfg !== "object") return null;
-    const apiKey = typeof cfg.apiKey === "string" ? cfg.apiKey.trim() : "";
-    if (!apiKey) return null;
-
-    const rawBaseUrl =
-      typeof cfg.baseUrl === "string" && cfg.baseUrl.trim()
-        ? cfg.baseUrl.trim()
-        : CONFIG.localDifyBaseUrl;
-
-    return {
-      baseUrl: rawBaseUrl.replace(/\/+$/, ""),
-      apiKey,
-    };
-  }
-
   function resolveDifyTarget() {
-    const localCfg = isLocalEnvironment() ? getLocalConfig() : null;
-    if (localCfg) {
-      return {
-        mode: "direct-local",
-        endpoint: `${localCfg.baseUrl}/chat-messages`,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localCfg.apiKey}`,
-        },
-      };
+    const localCfg = window.LOCAL_DIFY_CONFIG && typeof window.LOCAL_DIFY_CONFIG === "object"
+      ? window.LOCAL_DIFY_CONFIG
+      : null;
+
+    if (window.HamapConnConfig) {
+      return window.HamapConnConfig.resolveTarget({
+        proxyBaseUrl: CONFIG.proxyBaseUrl,
+        fallbackLocalBaseUrl: localCfg?.baseUrl || CONFIG.localDifyBaseUrl,
+        localApiKey: localCfg?.apiKey || "",
+      });
     }
 
     const proxyBase = CONFIG.proxyBaseUrl.replace(/\/+$/, "");
     return {
-      mode: "worker-proxy",
+      mode: "tunnel",
+      label: "Worker経由",
       endpoint: `${proxyBase}/chat-messages`,
       headers: {
         "Content-Type": "application/json",
       },
+      tunnelUrl: "",
+      vpsBaseUrl: "",
     };
   }
 
   function updateTargetBadge() {
     const target = resolveDifyTarget();
     if (!targetModeBadge) return;
-    if (target.mode === "direct-local") {
-      targetModeBadge.textContent = "接続先: ローカルDify直結";
-      targetModeBadge.title = target.endpoint;
-    } else {
-      targetModeBadge.textContent = "接続先: Worker経由";
-      targetModeBadge.title = target.endpoint;
-    }
+    targetModeBadge.textContent = `接続先: ${target.label}`;
+    targetModeBadge.title = target.endpoint;
   }
 
   function getSelectedCharName(charId) {
@@ -176,6 +149,10 @@
 
   async function sendInjectionToDify({ charId, charName, conversationId, injectType, contextLabel, fact }) {
     const target = resolveDifyTarget();
+    if (target.mode === "tunnel" && !target.tunnelUrl) {
+      throw new Error("クイックトンネルURLが未設定です。ポータル画面（index.html）から設定してください。");
+    }
+
     const query = buildGmInjectPrompt({
       charId,
       charName,
@@ -187,6 +164,9 @@
     const payload = {
       inputs: {
         mode: "gm_inject",
+        connection_mode: target.mode,
+        tunnel_url: target.mode === "tunnel" ? target.tunnelUrl : "",
+        vps_base_url: target.mode === "vps" ? target.vpsBaseUrl : "",
         char_id: charId,
         char_name: charName,
         inject_type: injectType,
@@ -262,6 +242,7 @@
     hasLoggedAny = false;
   });
 
+  window.addEventListener("hamap:conn-config-changed", updateTargetBadge);
   updateTargetBadge();
   populateCharactersFromGas();
 })();

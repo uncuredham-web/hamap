@@ -10,11 +10,46 @@
   <header class="app-header">
     <div class="header-main">
       <h1 class="app-title">セッション支援ポータル</h1>
-      <span class="char-badge">SW2.5 支援メニュー</span>
+      <span id="currentConnBadge" class="char-badge">接続先: 確認中</span>
     </div>
   </header>
 
   <main class="portal-container">
+    <!-- 接続先切り替えパネル（talk.html / GM操作 / 全体チャットWorker 共通） -->
+    <section class="doc-card">
+      <div class="portal-card-header">
+        <h2 class="portal-card-title">接続先切り替え</h2>
+        <span class="portal-tag">共通設定</span>
+      </div>
+      <p class="portal-card-desc">
+        ここで選んだ接続先は <code>localStorage</code> に保存され、相棒トークやGM操作画面からも共通で使われます。
+      </p>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+        <button type="button" id="modeLocalBtn" class="sub-btn">① ローカル直結</button>
+        <button type="button" id="modeTunnelBtn" class="sub-btn">② クイックトンネル（Worker経由）</button>
+        <button type="button" id="modeVpsBtn" class="sub-btn" disabled title="将来対応予定">③ VPS（準備中）</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+        <label style="display: flex; flex-direction: column; gap: 4px;">
+          <span>クイックトンネルURL（<code>https://xxxx.trycloudflare.com</code>）</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input
+              id="tunnelUrlInput"
+              type="url"
+              class="extra-note-input"
+              style="flex: 1; min-width: 240px;"
+              placeholder="https://xxxx-xxxx.trycloudflare.com"
+              autocomplete="off"
+            />
+            <button type="button" id="saveTunnelBtn" class="send-btn">URL保存してトンネル切替</button>
+          </div>
+        </label>
+        <div id="connStatusText" class="system-notice">読み込み中...</div>
+      </div>
+    </section>
+
     <!-- 相棒・代理NPC一覧（スプレッドシートから自動生成） -->
     <section class="doc-card">
       <div class="portal-card-header">
@@ -53,6 +88,7 @@
     </a>
   </main>
 
+  <script src="./conn-config.js"></script>
   <script>
     const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec";
 
@@ -60,6 +96,71 @@
       partner: "相棒",
       proxy: "代理NPC"
     };
+
+    const currentConnBadge = document.getElementById("currentConnBadge");
+    const modeLocalBtn = document.getElementById("modeLocalBtn");
+    const modeTunnelBtn = document.getElementById("modeTunnelBtn");
+    const modeVpsBtn = document.getElementById("modeVpsBtn");
+    const tunnelUrlInput = document.getElementById("tunnelUrlInput");
+    const saveTunnelBtn = document.getElementById("saveTunnelBtn");
+    const connStatusText = document.getElementById("connStatusText");
+
+    function renderConnectionUi() {
+      const cfg = window.HamapConnConfig?.load() || {
+        mode: "local",
+        tunnelUrl: "",
+        localBaseUrl: "http://localhost/v1",
+        vpsBaseUrl: "",
+      };
+
+      if (document.activeElement !== tunnelUrlInput) {
+        tunnelUrlInput.value = cfg.tunnelUrl || "";
+      }
+
+      modeLocalBtn.classList.toggle("is-active", cfg.mode === "local");
+      modeTunnelBtn.classList.toggle("is-active", cfg.mode === "tunnel");
+      modeVpsBtn.classList.toggle("is-active", cfg.mode === "vps");
+
+      if (cfg.mode === "local") {
+        currentConnBadge.textContent = "接続先: ① ローカル直結";
+        connStatusText.textContent = `現在の設定: ① ローカル直結（${cfg.localBaseUrl}）`;
+      } else if (cfg.mode === "tunnel") {
+        currentConnBadge.textContent = cfg.tunnelUrl
+          ? "接続先: ② クイックトンネル"
+          : "接続先: ② トンネル（URL未設定）";
+        connStatusText.textContent = cfg.tunnelUrl
+          ? `現在の設定: ② クイックトンネル経由（${cfg.tunnelUrl}）`
+          : "現在の設定: ② クイックトンネル（URLが未入力です。URLを貼り付けて保存してください）";
+      } else {
+        currentConnBadge.textContent = "接続先: ③ VPS";
+        connStatusText.textContent = `現在の設定: ③ VPS（${cfg.vpsBaseUrl || "未設定"}）`;
+      }
+    }
+
+    modeLocalBtn?.addEventListener("click", () => {
+      window.HamapConnConfig?.save({ mode: "local" });
+      renderConnectionUi();
+    });
+
+    modeTunnelBtn?.addEventListener("click", () => {
+      window.HamapConnConfig?.save({
+        mode: "tunnel",
+        tunnelUrl: tunnelUrlInput.value,
+      });
+      renderConnectionUi();
+    });
+
+    saveTunnelBtn?.addEventListener("click", () => {
+      const url = tunnelUrlInput.value.trim();
+      window.HamapConnConfig?.save({
+        mode: "tunnel",
+        tunnelUrl: url,
+      });
+      renderConnectionUi();
+    });
+
+    window.addEventListener("hamap:conn-config-changed", renderConnectionUi);
+    renderConnectionUi();
 
     async function loadCharacterButtons() {
       const container = document.getElementById("charButtonList");

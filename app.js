@@ -7,7 +7,7 @@
     gasWebAppUrl: "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec",
     // デプロイした Cloudflare Worker のエンドポイント（末尾スラッシュなし）
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
-    // ローカルDify直結時の既定ベースURL（config.local.js で上書き可能）
+    // ローカルDify直結時の既定ベースURL（config.local.js / index.html で上書き可能）
     localDifyBaseUrl: "http://localhost/v1",
     // テスト時のユーザー識別子ベース
     userBase: "hamap_tester",
@@ -54,58 +54,38 @@
 
   let isSending = false;
 
-  function isLocalEnvironment() {
-    return (
-      window.location.protocol === "file:" ||
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1"
-    );
-  }
-
-  function getLocalConfig() {
-    const cfg = window.LOCAL_DIFY_CONFIG;
-    if (!cfg || typeof cfg !== "object") return null;
-    const apiKey = typeof cfg.apiKey === "string" ? cfg.apiKey.trim() : "";
-    if (!apiKey) return null;
-
-    const rawBaseUrl =
-      typeof cfg.baseUrl === "string" && cfg.baseUrl.trim()
-        ? cfg.baseUrl.trim()
-        : CONFIG.localDifyBaseUrl;
-
-    return {
-      baseUrl: rawBaseUrl.replace(/\/+$/, ""),
-      apiKey,
-    };
-  }
-
   function resolveDifyTarget() {
-    const localCfg = isLocalEnvironment() ? getLocalConfig() : null;
-    if (localCfg) {
-      return {
-        mode: "direct-local",
-        endpoint: `${localCfg.baseUrl}/chat-messages`,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localCfg.apiKey}`,
-        },
-      };
+    const localCfg = window.LOCAL_DIFY_CONFIG && typeof window.LOCAL_DIFY_CONFIG === "object"
+      ? window.LOCAL_DIFY_CONFIG
+      : null;
+
+    if (window.HamapConnConfig) {
+      return window.HamapConnConfig.resolveTarget({
+        proxyBaseUrl: CONFIG.proxyBaseUrl,
+        fallbackLocalBaseUrl: localCfg?.baseUrl || CONFIG.localDifyBaseUrl,
+        localApiKey: localCfg?.apiKey || "",
+      });
     }
 
     const proxyBase = CONFIG.proxyBaseUrl.replace(/\/+$/, "");
     return {
-      mode: "worker-proxy",
+      mode: "tunnel",
+      label: "Worker経由",
       endpoint: `${proxyBase}/chat-messages`,
       headers: {
         "Content-Type": "application/json",
       },
+      tunnelUrl: "",
+      vpsBaseUrl: "",
     };
   }
 
   function updateCharHeaderLabel() {
-    charBadge.textContent = hasCharParam
+    const target = resolveDifyTarget();
+    const baseLabel = hasCharParam
       ? `char: ${charId}（${currentAssistantName}）`
       : `char: 未指定（既定: ${charId} / ${currentAssistantName}）`;
+    charBadge.textContent = `${baseLabel} | ${target.label}`;
   }
 
   function formatShortConvId(convId) {
@@ -168,6 +148,7 @@
 
   updateCharHeaderLabel();
   syncConversationUi();
+  window.addEventListener("hamap:conn-config-changed", updateCharHeaderLabel);
 
   const sheetController = window.HamapSheetRenderer?.createController({
     charId,
@@ -288,7 +269,6 @@
     for (const line of lines) {
       const trimmed = line.trim();
 
-      // [[CHAR_NAME:キャラ名]] を抽出（本文には残さない）
       const charMatch = trimmed.match(/^\[\[CHAR_NAME:(.+?)\]\]$/);
       if (charMatch) {
         detectedCharName = charMatch[1].trim();
@@ -346,7 +326,6 @@
     scrollToBottom();
   }
 
-  // URLクエリ ?char= が指定されていないときだけ案内を表示
   if (!hasCharParam) {
     appendSystemNotice("?char=aibo_a のようにURLクエリを指定して相棒を呼び出せます。");
   }
@@ -357,8 +336,15 @@
   async function sendToDify({ query, charId, extraNote, chatPalette }) {
     const target = resolveDifyTarget();
 
+    if (target.mode === "tunnel" && !target.tunnelUrl) {
+      throw new Error("クイックトンネルURLが未設定です。ポータル画面（index.html）から設定してください。");
+    }
+
     const inputs = {
       mode: "chat",
+      connection_mode: target.mode,
+      tunnel_url: target.mode === "tunnel" ? target.tunnelUrl : "",
+      vps_base_url: target.mode === "vps" ? target.vpsBaseUrl : "",
       char_id: charId,
       char_name: currentAssistantName,
       chat_palette: chatPalette || "",
@@ -476,6 +462,5 @@
     sheetController?.load({ silentError: false });
   });
 
-  // ページ表示時に裏側でキャラ情報（char_name / print_url / chat_palette）を取得しておく
   sheetController?.load({ silentError: true });
 })();
