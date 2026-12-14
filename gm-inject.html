@@ -178,15 +178,15 @@
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">② 全体チャットAIキック</h2>
-          <span class="portal-tag">Discord / ai_kick</span>
+          <span class="portal-tag">partner / proxy</span>
         </div>
         <p class="portal-card-desc">
-          直近Discordログとシート状態を読み込み、チェックしたAIに上から順で発言させます。
+          <code>role_type</code> が <code>partner</code> または <code>proxy</code> のAIを表示し、チェックした順に発言させます。
         </p>
 
         <form id="groupKickForm" class="gm-form gm-mt-10">
           <div class="gm-field">
-            <span>発言させるAIキャラクター（複数選択可・上から順に発言）</span>
+            <span>発言させるAIキャラクター（partner / proxy・複数選択可・上から順に発言）</span>
             <div id="groupKickTargetList" class="gm-target-box">
               <div class="system-notice">キャラクター一覧を読み込み中...</div>
             </div>
@@ -212,10 +212,10 @@
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">③ 全体チャットNPCポスト</h2>
-          <span class="portal-tag">Discord / npc_post</span>
+          <span class="portal-tag">role_type: npc + 手入力</span>
         </div>
         <p class="portal-card-desc">
-          表示名から <code>.../npc/&lt;表示名&gt;.png</code> を自動生成（または手入力で上書き）してNPC発言を投稿します。
+          <code>role_type</code> が <code>npc</code> のプリセット（＋手入力）から表示名・アイコン（<code>.../npc/&lt;表示名&gt;.png</code>）を適用して投稿します。
         </p>
 
         <form id="npcPostForm" class="gm-form gm-mt-10">

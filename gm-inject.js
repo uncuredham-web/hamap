@@ -8,6 +8,10 @@
     return `${NPC_AVATAR_BASE}/${encodeURIComponent(name)}.png`;
   }
 
+  function normalizeRoleType(roleType) {
+    return String(roleType || "").trim().toLowerCase();
+  }
+
   const CONFIG = {
     gasWebAppUrl: "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec",
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
@@ -20,26 +24,6 @@
       aibo_b: "こころ",
       proxy_pc1: "ガレス",
     },
-    npcPresets: [
-      {
-        label: "モブNPC（手入力）",
-        username: "",
-        avatar_url: "",
-        content: "",
-      },
-      {
-        label: "酒場の店主",
-        username: "酒場の店主",
-        avatar_url: buildNpcAvatarUrl("酒場の店主"),
-        content: "「いらっしゃい。旅人さんかい？ 最近の噂なら耳に入っているよ。」",
-      },
-      {
-        label: "ギルド受付",
-        username: "冒険者ギルド受付",
-        avatar_url: buildNpcAvatarUrl("冒険者ギルド受付"),
-        content: "「依頼の確認ですね。詳しい条件と報酬はこちらになります。」",
-      },
-    ],
     gmPresets: [
       {
         label: "シーン転換",
@@ -135,10 +119,35 @@
   let activeInjectCharId = "aibo_a";
   let npcAvatarManuallyEdited = false;
   let loadedCharacters = [
-    { char_id: "aibo_a", char_name: "レオン", avatar_url: "", current_scene: "", party_members: "" },
-    { char_id: "aibo_b", char_name: "こころ", avatar_url: "", current_scene: "", party_members: "" },
-    { char_id: "proxy_pc1", char_name: "ガレス", avatar_url: "", current_scene: "", party_members: "" },
+    { char_id: "aibo_a", char_name: "レオン", role_type: "partner", avatar_url: "", current_scene: "", party_members: "" },
+    { char_id: "aibo_b", char_name: "こころ", role_type: "partner", avatar_url: "", current_scene: "", party_members: "" },
+    { char_id: "proxy_pc1", char_name: "ガレス", role_type: "proxy", avatar_url: "", current_scene: "", party_members: "" },
   ];
+
+  // =========================================================================
+  // ロール種別フィルタヘルパー
+  // =========================================================================
+  // ① 会話差し込み（個別トーク）: partner / proxy 対象
+  function getInjectCandidateChars() {
+    const filtered = loadedCharacters.filter((c) => {
+      const r = normalizeRoleType(c.role_type);
+      return r === "partner" || r === "proxy";
+    });
+    return (filtered.length > 0 ? filtered : loadedCharacters).slice(0, CONFIG.maxInjectTabs);
+  }
+
+  // ② 全体チャットAIキック: role_type が partner または proxy のみ
+  function getAiKickCandidateChars() {
+    return loadedCharacters.filter((c) => {
+      const r = normalizeRoleType(c.role_type);
+      return r === "partner" || r === "proxy";
+    });
+  }
+
+  // ③ 全体チャットNPCポストのプリセット: role_type が npc のみ（＋先頭に「手入力」）
+  function getNpcPresetChars() {
+    return loadedCharacters.filter((c) => normalizeRoleType(c.role_type) === "npc");
+  }
 
   function resolveDifyTarget() {
     const localCfg = window.LOCAL_DIFY_CONFIG && typeof window.LOCAL_DIFY_CONFIG === "object"
@@ -289,10 +298,6 @@
     });
   }
 
-  function getInjectCandidateChars() {
-    return loadedCharacters.slice(0, CONFIG.maxInjectTabs);
-  }
-
   function renderInjectTabsAndSelect() {
     const candidates = getInjectCandidateChars();
     if (!candidates.some((c) => c.char_id === activeInjectCharId)) {
@@ -360,7 +365,14 @@
     if (!groupKickTargetList) return;
     groupKickTargetList.innerHTML = "";
 
-    loadedCharacters.forEach((char, idx) => {
+    const kickCandidates = getAiKickCandidateChars();
+    if (kickCandidates.length === 0) {
+      groupKickTargetList.innerHTML = `<div class="system-notice">対象キャラ（role_type: partner / proxy）がいません。</div>`;
+      return;
+    }
+
+    kickCandidates.forEach((char, idx) => {
+      const role = normalizeRoleType(char.role_type);
       const row = document.createElement("div");
       row.style.display = "flex";
       row.style.gap = "8px";
@@ -371,7 +383,7 @@
       label.style.display = "flex";
       label.style.alignItems = "center";
       label.style.gap = "6px";
-      label.style.minWidth = "175px";
+      label.style.minWidth = "200px";
       label.style.cursor = "pointer";
 
       const cb = document.createElement("input");
@@ -379,11 +391,12 @@
       cb.className = "group-target-checkbox";
       cb.dataset.charId = char.char_id;
       cb.dataset.charName = char.char_name;
+      cb.dataset.roleType = role;
       cb.dataset.avatarUrl = char.avatar_url || "";
       if (idx === 0) cb.checked = true;
 
       const span = document.createElement("span");
-      span.textContent = `${char.char_name}（${char.char_id}）`;
+      span.textContent = `${char.char_name}（${role}）`;
 
       label.appendChild(cb);
       label.appendChild(span);
@@ -441,6 +454,7 @@
     renderInjectTabsAndSelect();
     renderGroupKickTargets();
     renderGmSheetTargetChecks();
+    renderNpcPresetButtons();
 
     if (!CONFIG.gasWebAppUrl) return;
 
@@ -459,6 +473,7 @@
           return {
             char_id: id,
             char_name: String(c.char_name || c.name || CONFIG.charNames[id] || id).trim(),
+            role_type: normalizeRoleType(c.role_type),
             avatar_url: String(c.avatar_url || "").trim(),
             current_scene: String(c.current_scene || "").trim(),
             party_members: String(c.party_members || "").trim(),
@@ -478,10 +493,11 @@
       renderInjectTabsAndSelect();
       renderGroupKickTargets();
       renderGmSheetTargetChecks();
+      renderNpcPresetButtons();
 
       if (sheetSyncStatus) {
         const summary = loadedCharacters
-          .map((c) => `${c.char_name}[${c.current_scene || "未設定"}]`)
+          .map((c) => `${c.char_name}[${c.role_type || "未設定"}/${c.current_scene || "未設定"}]`)
           .join(" / ");
         sheetSyncStatus.textContent = `GAS読込完了（${loadedCharacters.length}件）: ${summary}`;
       }
@@ -541,26 +557,45 @@
     syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview, GM_AVATAR_URL);
   });
 
-  function renderPresets() {
-    if (npcPresetButtons) {
-      npcPresetButtons.innerHTML = "";
-      CONFIG.npcPresets.forEach((preset) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "sub-btn";
-        btn.textContent = preset.label;
-        btn.addEventListener("click", () => {
-          npcAvatarManuallyEdited = false;
-          if (npcUsernameInput) npcUsernameInput.value = preset.username;
-          if (npcAvatarUrlInput) {
-            npcAvatarUrlInput.value = preset.avatar_url || buildNpcAvatarUrl(preset.username);
-          }
-          if (npcContentInput && preset.content) npcContentInput.value = preset.content;
-          syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
-        });
-        npcPresetButtons.appendChild(btn);
+  function renderNpcPresetButtons() {
+    if (!npcPresetButtons) return;
+    npcPresetButtons.innerHTML = "";
+
+    // 「手入力」ボタンを先頭に配置
+    const manualBtn = document.createElement("button");
+    manualBtn.type = "button";
+    manualBtn.className = "sub-btn";
+    manualBtn.textContent = "手入力";
+    manualBtn.addEventListener("click", () => {
+      npcAvatarManuallyEdited = false;
+      if (npcUsernameInput) npcUsernameInput.value = "";
+      if (npcAvatarUrlInput) npcAvatarUrlInput.value = "";
+      syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
+      npcUsernameInput?.focus();
+    });
+    npcPresetButtons.appendChild(manualBtn);
+
+    // role_type === "npc" のキャラクターのみプリセットとして表示
+    const npcChars = getNpcPresetChars();
+    npcChars.forEach((char) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sub-btn";
+      btn.textContent = char.char_name;
+      btn.addEventListener("click", () => {
+        npcAvatarManuallyEdited = false;
+        if (npcUsernameInput) npcUsernameInput.value = char.char_name;
+        if (npcAvatarUrlInput) {
+          npcAvatarUrlInput.value = char.avatar_url || buildNpcAvatarUrl(char.char_name);
+        }
+        syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
       });
-    }
+      npcPresetButtons.appendChild(btn);
+    });
+  }
+
+  function renderPresets() {
+    renderNpcPresetButtons();
 
     if (gmPresetButtons) {
       gmPresetButtons.innerHTML = "";
@@ -695,9 +730,12 @@
       return;
     }
 
-    const checked = Array.from(document.querySelectorAll(".group-target-checkbox:checked"));
+    const allowedIds = new Set(getAiKickCandidateChars().map((c) => c.char_id));
+    const checked = Array.from(document.querySelectorAll(".group-target-checkbox:checked")).filter(
+      (cb) => allowedIds.has(cb.dataset.charId || "")
+    );
     if (checked.length === 0) {
-      appendLog("AIキックエラー", "発言させるAIキャラクターを1人以上チェックしてください。", true);
+      appendLog("AIキックエラー", "発言させるAIキャラクター（partner / proxy）を1人以上チェックしてください。", true);
       return;
     }
 

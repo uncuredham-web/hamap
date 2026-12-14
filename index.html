@@ -55,7 +55,7 @@
         <span class="portal-tag">PL / セッション用</span>
       </div>
       <p class="portal-card-desc">
-        会話したいキャラクターを選ぶと、該当キャラのトーク画面へ移動します。
+        <code>role_type</code> が <code>partner</code> のキャラクターを選択すると、相棒トーク画面へ移動します。
       </p>
 
       <div id="charButtonList" class="char-btn-grid">
@@ -90,7 +90,8 @@
 
     const ROLE_LABELS = {
       partner: "相棒",
-      proxy: "代理NPC"
+      proxy: "代理NPC",
+      npc: "NPC"
     };
 
     const currentConnBadge = document.getElementById("currentConnBadge");
@@ -184,15 +185,20 @@
           throw new Error(json.error || "一覧データの取得に失敗しました");
         }
 
-        if (json.characters.length === 0) {
-          container.innerHTML = `<div class="system-notice">登録されているキャラクターがいません。</div>`;
+        // 相棒トークを起動できるのは role_type === "partner" のキャラだけ
+        const partnerChars = json.characters.filter(
+          (char) => String(char.role_type || "").trim().toLowerCase() === "partner"
+        );
+
+        if (partnerChars.length === 0) {
+          container.innerHTML = `<div class="system-notice">相棒トーク対象（role_type: partner）のキャラクターがいません。</div>`;
           return;
         }
 
         container.innerHTML = "";
-        json.characters.forEach((char) => {
+        partnerChars.forEach((char) => {
           const displayName = char.char_name || char.name || char.char_id;
-          const roleLabel = ROLE_LABELS[char.role_type] || char.role_type || "NPC";
+          const roleLabel = ROLE_LABELS[char.role_type] || char.role_type || "相棒";
 
           const link = document.createElement("a");
           link.className = "char-link-btn";
