@@ -162,6 +162,17 @@
     window.addEventListener("hamap:conn-config-changed", renderConnectionUi);
     renderConnectionUi();
 
+    async function runStartupTunnelCheck() {
+      const result = await window.HamapConnConfig?.verifyAndFallbackTunnel(3000);
+      if (result?.reset) {
+        renderConnectionUi();
+        connStatusText.textContent =
+          `前回のクイックトンネルURLに接続できなかったためクリアし、① ローカル直結（${result.config.localBaseUrl}）に切り替えました。`;
+      }
+    }
+
+    runStartupTunnelCheck();
+
     async function loadCharacterButtons() {
       const container = document.getElementById("charButtonList");
 

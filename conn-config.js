@@ -63,7 +63,8 @@
 
   function resolveDifyTarget({ proxyBaseUrl, fallbackLocalBaseUrl, localApiKey }) {
     const cfg = loadConfig();
-    const localBase = normalizeUrl(localApiKey ? cfg.localBaseUrl : "") ||
+    const localBase =
+      normalizeUrl(localApiKey ? cfg.localBaseUrl : "") ||
       normalizeUrl(cfg.localBaseUrl) ||
       normalizeUrl(fallbackLocalBaseUrl) ||
       DEFAULTS.localBaseUrl;
@@ -106,11 +107,59 @@
     };
   }
 
+  function toProbeUrl(tunnelUrl) {
+    const base = normalizeUrl(tunnelUrl);
+    if (!base) return "";
+    return base.endsWith("/v1") ? `${base}/models` : base;
+  }
+
+  async function probeTunnelUrl(tunnelUrl, timeoutMs = 3000) {
+    const targetUrl = toProbeUrl(tunnelUrl);
+    if (!targetUrl) return false;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      await fetch(targetUrl, {
+        method: "GET",
+        mode: "no-cors",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function verifyAndFallbackTunnel(timeoutMs = 3000) {
+    const cfg = loadConfig();
+    if (cfg.mode !== "tunnel" || !cfg.tunnelUrl) {
+      return { reset: false, config: cfg };
+    }
+
+    const alive = await probeTunnelUrl(cfg.tunnelUrl, timeoutMs);
+    if (alive) {
+      return { reset: false, config: cfg };
+    }
+
+    const next = saveConfig({
+      mode: "local",
+      tunnelUrl: "",
+    });
+    return { reset: true, config: next };
+  }
+
   window.HamapConnConfig = {
     STORAGE_KEY,
     DEFAULTS,
     load: loadConfig,
     save: saveConfig,
     resolveTarget: resolveDifyTarget,
+    probeTunnelUrl,
+    verifyAndFallbackTunnel,
   };
 })();

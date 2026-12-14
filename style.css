@@ -379,6 +379,7 @@ body {
   line-height: 1.65;
   color: var(--muted);
 }
+
 /* スマホ・PC共通：ポータル内キャラ選択ボタン用 */
 .char-btn-grid {
   margin-top: 12px;
@@ -426,20 +427,6 @@ a.char-link-btn:hover {
   color: var(--muted);
 }
 
-/* スマホ幅（600px以下）でヘッダーやカードが少し詰まるときの微調整 */
-@media (max-width: 600px) {
-  .char-btn-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .portal-card-header {
-    flex-wrap: wrap;
-  }
-
-  .app-title {
-    font-size: 1rem;
-  }
-}
 /* =========================================================================
    GM統合コンソール（gm-inject.html）
    ========================================================================= */
@@ -636,5 +623,20 @@ a.char-link-btn:hover {
   .gm-field-limit,
   .gm-field-scene {
     max-width: none;
+  }
+}
+
+/* スマホ幅（600px以下）でヘッダーやカードが少し詰まるときの微調整 */
+@media (max-width: 600px) {
+  .char-btn-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .portal-card-header {
+    flex-wrap: wrap;
+  }
+
+  .app-title {
+    font-size: 1rem;
   }
 }

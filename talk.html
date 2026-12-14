@@ -85,5 +85,19 @@
   <script src="./conn-config.js"></script>
   <script src="./sheet-renderer.js"></script>
   <script src="./app.js"></script>
+  <script>
+    (async () => {
+      const result = await window.HamapConnConfig?.verifyAndFallbackTunnel(3000);
+      if (result?.reset) {
+        const chatLog = document.getElementById("chatLog");
+        if (chatLog) {
+          const notice = document.createElement("div");
+          notice.className = "system-notice";
+          notice.textContent = `前回のクイックトンネルURLに接続できなかったためクリアし、① ローカル直結（${result.config.localBaseUrl}）に切り替えました。`;
+          chatLog.appendChild(notice);
+        }
+      }
+    })();
+  </script>
 </body>
 </html>

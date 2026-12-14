@@ -11,7 +11,6 @@
       aibo_b: "こころ",
       proxy_pc1: "ガレス",
     },
-    // NPCプリセット（必要に応じて増減・調整してください）
     npcPresets: [
       {
         label: "モブNPC（手入力）",
@@ -32,7 +31,6 @@
         content: "「依頼の確認ですね。詳しい条件と報酬はこちらになります。」",
       },
     ],
-    // GM通知プリセット
     gmPresets: [
       {
         label: "シーン転換",
@@ -69,7 +67,6 @@
     situation_note: "状況変化・補足",
   };
 
-  // 要素参照
   const targetModeBadge = document.getElementById("targetModeBadge");
   const reloadGasBtn = document.getElementById("reloadGasBtn");
   const saveCommonSettingsBtn = document.getElementById("saveCommonSettingsBtn");
@@ -83,7 +80,6 @@
   const partyMembersInput = document.getElementById("partyMembersInput");
   const globalSceneInput = document.getElementById("globalSceneInput");
 
-  // ① 会話差し込み（最大3キャラ）
   const injectCharTabs = document.getElementById("injectCharTabs");
   const injectForm = document.getElementById("injectForm");
   const charSelect = document.getElementById("charSelect");
@@ -93,13 +89,11 @@
   const factInput = document.getElementById("factInput");
   const injectSubmitBtn = document.getElementById("injectSubmitBtn");
 
-  // ② 全体チャットAIキック
   const groupKickForm = document.getElementById("groupKickForm");
   const groupKickTargetList = document.getElementById("groupKickTargetList");
   const groupCommonNoteInput = document.getElementById("groupCommonNoteInput");
   const groupKickSubmitBtn = document.getElementById("groupKickSubmitBtn");
 
-  // ③ 全体チャットNPCポスト
   const npcPostForm = document.getElementById("npcPostForm");
   const npcPresetButtons = document.getElementById("npcPresetButtons");
   const npcAvatarPreview = document.getElementById("npcAvatarPreview");
@@ -108,7 +102,6 @@
   const npcContentInput = document.getElementById("npcContentInput");
   const npcPostSubmitBtn = document.getElementById("npcPostSubmitBtn");
 
-  // ④ 全体チャットGM
   const gmNoticeForm = document.getElementById("gmNoticeForm");
   const gmPresetButtons = document.getElementById("gmPresetButtons");
   const gmAvatarPreview = document.getElementById("gmAvatarPreview");
@@ -125,11 +118,9 @@
   const gmUpdateMemoryInput = document.getElementById("gmUpdateMemoryInput");
   const gmNoticeSubmitBtn = document.getElementById("gmNoticeSubmitBtn");
 
-  // ⑤ 統合ログ
   const unifiedLog = document.getElementById("unifiedLog");
   const clearAllLogsBtn = document.getElementById("clearAllLogsBtn");
 
-  // 状態
   let isBusy = false;
   let hasLoggedAny = false;
   let activeInjectCharId = "aibo_a";
@@ -204,7 +195,7 @@
       currentScene: (globalSceneInput?.value || "").trim(),
     };
     localStorage.setItem(STORAGE_KEYS.groupSettings, JSON.stringify(data));
-    appendLog("共通設定保存", `Worker / チャンネル・スレッド / シーン設定を保存しました。`);
+    appendLog("共通設定保存", "Worker / チャンネル・スレッド / シーン設定を保存しました。");
   }
 
   function restoreCommonSettings() {
@@ -295,7 +286,7 @@
   }
 
   // =========================================================================
-  // 3. GASキャラ一覧取得 & 各UI描画（最大3キャラタブ・キック対象・シート連動対象）
+  // 3. GASキャラ一覧取得 & 各UI描画
   // =========================================================================
   function getInjectCandidateChars() {
     return loadedCharacters.slice(0, CONFIG.maxInjectTabs);
@@ -515,8 +506,10 @@
     const url = inputEl.value.trim();
     if (url) {
       imgEl.src = url;
+      imgEl.classList.add("is-loaded");
     } else {
       imgEl.removeAttribute("src");
+      imgEl.classList.remove("is-loaded");
     }
   }
 
@@ -861,7 +854,6 @@
     }
   });
 
-  // 共通バーからのシート状態一括反映ボタン
   quickSheetSyncBtn?.addEventListener("click", async () => {
     if (isBusy) return;
     const currentScene = (globalSceneInput?.value || "").trim();
@@ -899,7 +891,7 @@
   });
 
   // =========================================================================
-  // 8. 初期化・イベント登録
+  // 8. 初期化・起動時トンネル死活チェック・イベント登録
   // =========================================================================
   saveCommonSettingsBtn?.addEventListener("click", saveCommonSettings);
   reloadGasBtn?.addEventListener("click", () => loadCharactersFromGas(true));
@@ -912,8 +904,20 @@
 
   window.addEventListener("hamap:conn-config-changed", updateTargetBadge);
 
+  async function runStartupTunnelCheck() {
+    const result = await window.HamapConnConfig?.verifyAndFallbackTunnel(3000);
+    if (result?.reset) {
+      updateTargetBadge();
+      appendLog(
+        "接続先自動切替",
+        `前回のクイックトンネルURLに接続できなかったためクリアし、① ローカル直結（${result.config.localBaseUrl}）に切り替えました。`
+      );
+    }
+  }
+
   restoreCommonSettings();
   updateTargetBadge();
   renderPresets();
   loadCharactersFromGas(false);
+  runStartupTunnelCheck();
 })();
