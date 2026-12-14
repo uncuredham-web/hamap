@@ -633,3 +633,146 @@ a.char-link-btn:hover {
     font-size: 1rem;
   }
 }
+
+.gm-console {
+  max-width: 100%;
+  margin: 12px auto 84px;
+  padding: 0 12px;
+}
+
+.send-btn:disabled,
+.sub-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.send-btn.is-submitting {
+  background: #335fb3;
+}
+
+.gm-inline-status {
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.gm-inline-status.is-running {
+  color: #f7d57e;
+  background: #2a2414;
+  border-color: #8a6d2b;
+}
+
+.gm-inline-status.is-success {
+  color: #7ee79b;
+  background: #142a1d;
+  border-color: #2b8a4b;
+}
+
+.gm-inline-status.is-error {
+  color: #ff9494;
+  background: #2e1717;
+  border-color: #8a2b2b;
+}
+
+.gm-floating-log {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(420px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  z-index: 50;
+  overflow: hidden;
+}
+
+.gm-floating-log.is-detached {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin: 0 12px 24px;
+  box-shadow: none;
+  border-color: var(--border);
+}
+
+.gm-floating-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.gm-floating-log-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gm-floating-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.gm-floating-dot.is-running {
+  background: #f7d57e;
+}
+
+.gm-floating-dot.is-success {
+  background: #7ee79b;
+}
+
+.gm-floating-dot.is-error {
+  background: #ff9494;
+}
+
+.gm-floating-log-title {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.gm-floating-log-controls {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gm-mini-btn {
+  padding: 3px 8px;
+  font-size: 0.75rem;
+}
+
+.gm-floating-log-body {
+  padding: 10px 12px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.gm-floating-log.is-compact .gm-floating-log-body {
+  display: none;
+}
+
+.gm-floating-latest-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+
+.gm-floating-latest-detail {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

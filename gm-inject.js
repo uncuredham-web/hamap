@@ -115,6 +115,77 @@
   const clearAllLogsBtn = document.getElementById("clearAllLogsBtn");
 
   let isBusy = false;
+  const injectActionStatus = document.getElementById("injectActionStatus");
+  const groupKickActionStatus = document.getElementById("groupKickActionStatus");
+  const npcPostActionStatus = document.getElementById("npcPostActionStatus");
+  const gmNoticeActionStatus = document.getElementById("gmNoticeActionStatus");
+
+  const floatingLogCard = document.getElementById("floatingLogCard");
+  const toggleFollowLogBtn = document.getElementById("toggleFollowLogBtn");
+  const toggleCompactLogBtn = document.getElementById("toggleCompactLogBtn");
+  const floatingLogDot = document.getElementById("floatingLogDot");
+  const floatingLatestTitle = document.getElementById("floatingLatestTitle");
+  const floatingLatestDetail = document.getElementById("floatingLatestDetail");
+
+  let submitCooldownTimer = null;
+  let followLogEnabled = true;
+  let compactLogEnabled = false;
+
+  const BUTTON_DEFAULT_LABELS = new Map([
+    [injectSubmitBtn, injectSubmitBtn?.textContent || "情報を差し込む"],
+    [groupKickSubmitBtn, groupKickSubmitBtn?.textContent || "選択したAIを発言させる"],
+    [npcPostSubmitBtn, npcPostSubmitBtn?.textContent || "NPC発言を投稿"],
+    [gmNoticeSubmitBtn, gmNoticeSubmitBtn?.textContent || "GM通知（＋シート連動）を送信"],
+    [quickSheetSyncBtn, quickSheetSyncBtn?.textContent || "シート状態を一括反映"],
+  ]);
+
+  function setActionStatus(el, text, state = "idle") {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove("is-running", "is-success", "is-error");
+    if (state === "running") el.classList.add("is-running");
+    if (state === "success") el.classList.add("is-success");
+    if (state === "error") el.classList.add("is-error");
+  }
+
+  function updateFloatingLog(title, detail, state = "idle") {
+    if (floatingLatestTitle) {
+      floatingLatestTitle.textContent = title;
+    }
+    if (floatingLatestDetail) {
+      floatingLatestDetail.textContent = detail;
+    }
+    if (floatingLogDot) {
+      floatingLogDot.classList.remove("is-running", "is-success", "is-error");
+      if (state === "running") floatingLogDot.classList.add("is-running");
+      if (state === "success") floatingLogDot.classList.add("is-success");
+      if (state === "error") floatingLogDot.classList.add("is-error");
+    }
+  }
+
+  function applyFloatingLogLayout() {
+    if (!floatingLogCard) return;
+    floatingLogCard.classList.toggle("is-detached", !followLogEnabled);
+    floatingLogCard.classList.toggle("is-compact", compactLogEnabled);
+    if (toggleFollowLogBtn) {
+      toggleFollowLogBtn.textContent = followLogEnabled ? "追従: ON" : "追従: ページ下部に固定";
+    }
+    if (toggleCompactLogBtn) {
+      toggleCompactLogBtn.textContent = compactLogEnabled ? "展開" : "折りたたみ";
+    }
+  }
+
+  toggleFollowLogBtn?.addEventListener("click", () => {
+    followLogEnabled = !followLogEnabled;
+    applyFloatingLogLayout();
+  });
+
+  toggleCompactLogBtn?.addEventListener("click", () => {
+    compactLogEnabled = !compactLogEnabled;
+    applyFloatingLogLayout();
+  });
+
+  applyFloatingLogLayout();
   let hasLoggedAny = false;
   let activeInjectCharId = "aibo_a";
   let npcAvatarManuallyEdited = false;
@@ -257,13 +328,15 @@
   }
 
   function appendLog(title, detail, isError = false) {
+    const now = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    updateFloatingLog(`[${now}] ${title}`, detail, isError ? "error" : "success");
+
     if (!unifiedLog) return;
     if (!hasLoggedAny) {
       unifiedLog.innerHTML = "";
       hasLoggedAny = true;
     }
 
-    const now = new Date().toLocaleTimeString("ja-JP", { hour12: false });
     if (isError) {
       const notice = document.createElement("div");
       notice.className = "system-notice";
@@ -289,17 +362,38 @@
     unifiedLog.scrollTop = unifiedLog.scrollHeight;
   }
 
-  function setBusyState(busy) {
-    isBusy = busy;
-    [
-      injectSubmitBtn,
-      groupKickSubmitBtn,
-      npcPostSubmitBtn,
-      gmNoticeSubmitBtn,
-      quickSheetSyncBtn,
-    ].forEach((btn) => {
-      if (btn) btn.disabled = busy;
-    });
+  function setBusyState(busy, activeBtn = null) {
+    if (submitCooldownTimer) {
+      clearTimeout(submitCooldownTimer);
+      submitCooldownTimer = null;
+    }
+
+    if (busy) {
+      isBusy = true;
+      BUTTON_DEFAULT_LABELS.forEach((defaultLabel, btn) => {
+        if (!btn) return;
+        btn.disabled = true;
+        if (btn === activeBtn) {
+          btn.dataset.prevLabel = btn.textContent;
+          btn.textContent = "送信中...";
+          btn.classList.add("is-submitting");
+        }
+      });
+    } else {
+      // 連打防止のため解除後も短いクールダウンを設ける
+      submitCooldownTimer = setTimeout(() => {
+        isBusy = false;
+        BUTTON_DEFAULT_LABELS.forEach((defaultLabel, btn) => {
+          if (!btn) return;
+          btn.disabled = false;
+          btn.classList.remove("is-submitting");
+          if (btn.dataset.prevLabel) {
+            btn.textContent = defaultLabel;
+            delete btn.dataset.prevLabel;
+          }
+        });
+      }, 450);
+    }
   }
 
   function renderInjectTabsAndSelect() {
@@ -666,11 +760,14 @@
 
     const target = resolveDifyTarget();
     if (target.mode === "tunnel" && !target.tunnelUrl) {
+      setActionStatus(injectActionStatus, "トンネルURL未設定", "error");
       appendLog("差し込みエラー", "クイックトンネルURLが未設定です。ポータル画面から設定してください。", true);
       return;
     }
 
-    setBusyState(true);
+    setBusyState(true, injectSubmitBtn);
+    setActionStatus(injectActionStatus, `${charName} へ送信中...`, "running");
+    updateFloatingLog("① 会話差し込み 実行中", `${charName}（${selectedId}）へ差し込みを送信しています...`, "running");
     try {
       saveConvIdForChar(selectedId, conversationId);
       const payload = {
@@ -704,6 +801,7 @@
       const returnedConvId = data.conversation_id || conversationId;
       saveConvIdForChar(selectedId, returnedConvId);
 
+      setActionStatus(injectActionStatus, `完了（${charName}）`, "success");
       appendLog(
         `会話差し込み完了 → ${charName}（${selectedId}）`,
         `conv: ${returnedConvId}\n種別: ${TYPE_LABELS[injectType] || injectType}\n事実: ${fact}\n応答: ${data.answer ?? "（応答なし）"}`
@@ -711,6 +809,7 @@
       if (factInput) factInput.value = "";
       if (contextLabelInput) contextLabelInput.value = "";
     } catch (err) {
+      setActionStatus(injectActionStatus, `失敗: ${err.message}`, "error");
       appendLog("会話差し込みエラー", err.message, true);
     } finally {
       setBusyState(false);
@@ -770,7 +869,10 @@
       };
     });
 
-    setBusyState(true);
+    setBusyState(true, groupKickSubmitBtn);
+    const targetNames = checked.map((cb) => cb.dataset.charName || cb.dataset.charId).join(" → ");
+    setActionStatus(groupKickActionStatus, `送信中（${targetNames}）...`, "running");
+    updateFloatingLog("② 全体チャットAIキック 実行中", `対象: ${targetNames}`, "running");
     try {
       const payload = {
         mode: "ai_kick",
@@ -802,8 +904,10 @@
         const st = r.posted ? "投稿済" : "未投稿";
         return `【${r.char_name}（${st}）】\n${r.answer || "（応答なし）"}`;
       });
+      setActionStatus(groupKickActionStatus, `完了（${checked.length}名）`, "success");
       appendLog(`全体AIキック完了（${data.target_channel_or_thread_id}）`, lines.join("\n\n"));
     } catch (err) {
+      setActionStatus(groupKickActionStatus, `失敗: ${err.message}`, "error");
       appendLog("全体AIキックエラー", err.message, true);
     } finally {
       setBusyState(false);
@@ -849,7 +953,9 @@
     const content = (npcContentInput?.value || "").trim();
     if (!username || !content) return;
 
-    setBusyState(true);
+    setBusyState(true, npcPostSubmitBtn);
+    setActionStatus(npcPostActionStatus, `${username} 投稿中...`, "running");
+    updateFloatingLog("③ 全体チャットNPCポスト 実行中", `${username} の発言を送信しています...`, "running");
     try {
       const data = await postNpcOrSystemViaWorker({
         speaker_type: "npc",
@@ -857,12 +963,14 @@
         avatar_url: avatarUrl,
         content,
       });
+      setActionStatus(npcPostActionStatus, `完了（${username}）`, "success");
       appendLog(
         `NPC発言投稿完了 → ${username}`,
         `宛先ID: ${data.target_channel_or_thread_id}\nアイコン: ${avatarUrl || "なし"}\n${content}`
       );
       if (npcContentInput) npcContentInput.value = "";
     } catch (err) {
+      setActionStatus(npcPostActionStatus, `失敗: ${err.message}`, "error");
       appendLog("NPC発言エラー", err.message, true);
     } finally {
       setBusyState(false);
@@ -894,7 +1002,9 @@
       return;
     }
 
-    setBusyState(true);
+    setBusyState(true, gmNoticeSubmitBtn);
+    setActionStatus(gmNoticeActionStatus, syncSheet ? "通知＋シート更新中..." : "通知送信中...", "running");
+    updateFloatingLog("④ 全体チャットGM 実行中", `${username}（シート連動: ${syncSheet ? "ON" : "OFF"}）`, "running");
     try {
       const data = await postNpcOrSystemViaWorker({
         speaker_type: "system",
@@ -921,10 +1031,12 @@
         ? `\nシート更新: 対象[${(data.updated_char_ids || []).join(", ")}] / 項目[${(data.updated_fields || []).join(", ")}]`
         : "\nシート更新: なし";
 
+      setActionStatus(gmNoticeActionStatus, data.sheet_updated ? "送信＋シート更新完了" : "通知送信完了", "success");
       appendLog(`GM通知送信完了 → ${username}`, `宛先ID: ${data.target_channel_or_thread_id}${sheetInfo}\n${content}`);
       if (newMemoryLog && gmUpdateMemoryInput) gmUpdateMemoryInput.value = "";
       if (syncSheet) await loadCharactersFromGas(false);
     } catch (err) {
+      setActionStatus(gmNoticeActionStatus, `失敗: ${err.message}`, "error");
       appendLog("GM通知エラー", err.message, true);
     } finally {
       setBusyState(false);
@@ -946,7 +1058,8 @@
       return;
     }
 
-    setBusyState(true);
+    setBusyState(true, quickSheetSyncBtn);
+    updateFloatingLog("シート一括反映 実行中", `対象（partner / proxy）: ${sheetTargetIds.join(", ")}`, "running");
     try {
       const data = await postNpcOrSystemViaWorker({
         speaker_type: "system",

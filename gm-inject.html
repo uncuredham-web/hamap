@@ -171,6 +171,7 @@
 
           <div class="gm-actions">
             <button type="submit" id="injectSubmitBtn" class="send-btn">情報を差し込む</button>
+            <span id="injectActionStatus" class="gm-inline-status" aria-live="polite">待機中</span>
           </div>
         </form>
       </section>
@@ -203,6 +204,7 @@
 
           <div class="gm-actions">
             <button type="submit" id="groupKickSubmitBtn" class="send-btn">選択したAIを発言させる</button>
+            <span id="groupKickActionStatus" class="gm-inline-status" aria-live="polite">待機中</span>
           </div>
         </form>
       </section>
@@ -265,6 +267,7 @@
 
           <div class="gm-actions">
             <button type="submit" id="npcPostSubmitBtn" class="send-btn">NPC発言を投稿</button>
+            <span id="npcPostActionStatus" class="gm-inline-status" aria-live="polite">待機中</span>
           </div>
         </form>
       </section>
@@ -378,6 +381,7 @@
 
           <div class="gm-actions">
             <button type="submit" id="gmNoticeSubmitBtn" class="send-btn">GM通知（＋シート連動）を送信</button>
+            <span id="gmNoticeActionStatus" class="gm-inline-status" aria-live="polite">待機中</span>
           </div>
         </form>
       </section>
@@ -396,6 +400,23 @@
       </div>
     </section>
   </main>
+
+  <aside id="floatingLogCard" class="gm-floating-log" aria-label="追従実行ログ">
+    <div class="gm-floating-log-header">
+      <div class="gm-floating-log-title-wrap">
+        <span class="gm-floating-dot" id="floatingLogDot"></span>
+        <strong class="gm-floating-log-title">実行ログ（追従）</strong>
+      </div>
+      <div class="gm-floating-log-controls">
+        <button type="button" id="toggleFollowLogBtn" class="sub-btn gm-mini-btn">追従: ON</button>
+        <button type="button" id="toggleCompactLogBtn" class="sub-btn gm-mini-btn">折りたたみ</button>
+      </div>
+    </div>
+    <div id="floatingLogBody" class="gm-floating-log-body">
+      <div id="floatingLatestTitle" class="gm-floating-latest-title">未実行</div>
+      <div id="floatingLatestDetail" class="gm-floating-latest-detail">ボタンを押すとここに実行状況・結果がすぐ表示されます。</div>
+    </div>
+  </aside>
 
   <script src="./config.local.js"></script>
   <script src="./conn-config.js"></script>
