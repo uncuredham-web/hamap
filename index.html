@@ -186,9 +186,10 @@
         }
 
         // 相棒トークを起動できるのは role_type === "partner" のキャラだけ
-        const partnerChars = json.characters.filter(
-          (char) => String(char.role_type || "").trim().toLowerCase() === "partner"
-        );
+        const partnerChars = json.characters.filter((char) => {
+          const role = String(char.role_type ?? "").trim().toLowerCase();
+          return role === "partner" || role === "相棒";
+        });
 
         if (partnerChars.length === 0) {
           container.innerHTML = `<div class="system-notice">相棒トーク対象（role_type: partner）のキャラクターがいません。</div>`;
