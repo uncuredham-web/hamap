@@ -3,204 +3,411 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GM用操作パネル</title>
+  <title>GM統合コンソール</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-main">
-      <h1 class="app-title">GM用操作パネル</h1>
-      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+      <h1 class="app-title">GM統合コンソール</h1>
+      <div class="gm-header-actions">
         <span id="targetModeBadge" class="char-badge">接続先: 確認中</span>
-        <a href="./index.html" class="sub-btn" style="text-decoration: none;">ポータルへ戻る</a>
+        <button type="button" id="reloadGasBtn" class="sub-btn">シート再読込</button>
+        <a href="./index.html" class="sub-btn gm-link-btn">ポータルへ戻る</a>
       </div>
     </div>
   </header>
 
-  <main class="portal-container">
+  <main class="gm-console">
     <!-- ===================================================================
-         1. 全体チャットへのAI発言キック（Discord連携）
+         共通設定・スプレッドシート状態バー
          =================================================================== -->
     <section class="doc-card">
       <div class="portal-card-header">
-        <h2 class="portal-card-title">全体チャットへのAI発言キック（Discord）</h2>
-        <span class="portal-tag">全体チャットWorker</span>
+        <h2 class="portal-card-title">共通送信先・スプレッドシート状態</h2>
+        <span class="portal-tag">共通設定</span>
       </div>
-      <p class="portal-card-desc">
-        Discordのチャンネル／スレッドの直近ログを取得し、指定したAIキャラクターに順番に発言させます。ポータル画面で「② クイックトンネル」を設定した状態で実行してください。
-      </p>
 
-      <form id="groupKickForm" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>全体チャットWorker URL（hamap-group-kick）</span>
+      <div class="gm-row gm-mt-10">
+        <label class="gm-field gm-field-worker">
+          <span>全体チャットWorker URL</span>
           <input
             id="groupKickWorkerUrlInput"
             type="url"
             class="extra-note-input"
             placeholder="https://hamap-group-kick.あなたのサブドメイン.workers.dev"
             autocomplete="off"
-            required
           />
         </label>
 
-        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px;">
-            <span>チャンネルID（channel_id）</span>
-            <input
-              id="discordChannelIdInput"
-              type="text"
-              class="extra-note-input"
-              placeholder="例：1234567890123456789"
-              autocomplete="off"
-            />
-          </label>
+        <label class="gm-field gm-field-id">
+          <span>チャンネルID（channel_id）</span>
+          <input
+            id="discordChannelIdInput"
+            type="text"
+            class="extra-note-input"
+            placeholder="例：1234567890123456789"
+            autocomplete="off"
+          />
+        </label>
 
-          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px;">
-            <span>スレッドID（thread_id・スレッド運用時は優先）</span>
-            <input
-              id="discordThreadIdInput"
-              type="text"
-              class="extra-note-input"
-              placeholder="例：2345678901234567890"
-              autocomplete="off"
-            />
-          </label>
+        <label class="gm-field gm-field-id">
+          <span>スレッドID（thread_id・優先）</span>
+          <input
+            id="discordThreadIdInput"
+            type="text"
+            class="extra-note-input"
+            placeholder="例：2345678901234567890"
+            autocomplete="off"
+          />
+        </label>
 
-          <label style="display: flex; flex-direction: column; gap: 4px; width: 120px;">
-            <span>取得ログ件数</span>
-            <input
-              id="logLimitInput"
-              type="number"
-              class="extra-note-input"
-              min="1"
-              max="100"
-              value="20"
-            />
-          </label>
-        </div>
+        <label class="gm-field gm-field-limit">
+          <span>取得ログ件数</span>
+          <input
+            id="logLimitInput"
+            type="number"
+            class="extra-note-input"
+            min="1"
+            max="100"
+            value="20"
+          />
+        </label>
+      </div>
 
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>この場にいるメンバー一覧（party_members・読点区切り）</span>
+      <div class="gm-row gm-mt-10">
+        <label class="gm-field">
+          <span>現在の同席メンバー（party_members・読点区切り・上書き用）</span>
           <input
             id="partyMembersInput"
             type="text"
             class="extra-note-input"
             value="カイト、セシル、レオン、こころ、ガレス"
-            placeholder="例：カイト、セシル、レオン、こころ"
+            placeholder="例：レオン、こころ"
             autocomplete="off"
           />
         </label>
 
-        <div style="display: flex; flex-direction: column; gap: 6px;">
-          <span>発言させるAIキャラクター（複数選択可・上から順に発言）</span>
-          <div
-            id="groupKickTargetList"
-            style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border, #333); border-radius: 8px;"
-          >
-            <div class="system-notice">キャラクター一覧を読み込み中...</div>
-          </div>
-        </div>
-
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>全体共通のGM補足・状況指示（任意）</span>
-          <textarea
-            id="groupCommonNoteInput"
-            rows="2"
-            placeholder="例：疎通確認テストです。周囲を警戒しつつ一言反応してください。"
-          ></textarea>
+        <label class="gm-field gm-field-scene">
+          <span>現在のシーン（current_scene・上書き用）</span>
+          <input
+            id="globalSceneInput"
+            type="text"
+            class="extra-note-input"
+            placeholder="例：酒場、神殿前"
+            autocomplete="off"
+          />
         </label>
 
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <button type="submit" id="groupKickSubmitBtn" class="send-btn">選択したAIを発言させる</button>
-          <button type="button" id="clearGroupKickLogBtn" class="sub-btn">実行ログをクリア</button>
+        <div class="gm-actions">
+          <button type="button" id="saveCommonSettingsBtn" class="sub-btn">共通設定を保存</button>
+          <button type="button" id="quickSheetSyncBtn" class="send-btn">シート状態を一括反映</button>
         </div>
-      </form>
+      </div>
 
-      <div id="groupKickLog" class="chat-log" aria-live="polite" style="margin-top: 12px; min-height: 120px; max-height: 360px;">
-        <div class="system-notice">まだ全体チャットへのAIキックは実行されていません。</div>
+      <div id="sheetSyncStatus" class="system-notice gm-mt-10">
+        キャラ一覧・シーン情報を待機中...
       </div>
     </section>
 
     <!-- ===================================================================
-         2. 既存：スレッド文脈への情報差し込み（裏ルート）
+         上段2カラム：左＝会話差し込み（最大3キャラ）/ 右＝全体チャットAIキック
          =================================================================== -->
-    <section class="doc-card" style="margin-top: 16px;">
-      <div class="portal-card-header">
-        <h2 class="portal-card-title">スレッド文脈への情報差し込み（裏ルート）</h2>
-        <span class="portal-tag">個別トーク用</span>
-      </div>
-      <p class="portal-card-desc">
-        PLから受け取った <code>conversation_id</code> 宛てに、判定結果や調査結果・秘密を差し込みます。差し込み内容はPL画面には表示されず、次のPLからの問いかけ時にAIが「自分の知識・結果」として自然に返答します。
-      </p>
+    <div class="gm-grid-2">
+      <!-- ① 会話差し込み（最大3キャラ・タブ切替） -->
+      <section class="doc-card">
+        <div class="portal-card-header">
+          <h2 class="portal-card-title">① 会話差し込み（最大3キャラ）</h2>
+          <span class="portal-tag">個別トーク裏ルート</span>
+        </div>
+        <p class="portal-card-desc">
+          キャラタブを切り替えて、各 <code>conversation_id</code> 宛てに判定結果・秘密・状況を裏差し込みします。
+        </p>
 
-      <form id="injectForm" style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px;">
-        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px;">
-            <span>対象キャラクター</span>
-            <select id="charSelect" class="extra-note-input">
-              <option value="aibo_a">aibo_a（レオン）</option>
-              <option value="aibo_b">aibo_b（こころ）</option>
-              <option value="proxy_pc1">proxy_pc1（ガレス）</option>
-            </select>
+        <div id="injectCharTabs" class="gm-char-tabs" role="tablist" aria-label="差し込み対象キャラ"></div>
+
+        <form id="injectForm" class="gm-form gm-mt-10">
+          <div class="gm-row">
+            <label class="gm-field">
+              <span>対象キャラクター</span>
+              <select id="charSelect" class="extra-note-input"></select>
+            </label>
+
+            <label class="gm-field">
+              <span>差し込み種別</span>
+              <select id="injectTypeSelect" class="extra-note-input">
+                <option value="check_result">判定結果・調査結果</option>
+                <option value="secret_fact">秘密・思い出した事実</option>
+                <option value="situation_note">状況変化・補足</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="gm-field">
+            <span>会話ID（conversation_id・キャラ別に自動保存）</span>
+            <input
+              id="conversationIdInput"
+              type="text"
+              class="extra-note-input"
+              placeholder="PLからコピーした conversation_id を貼り付け"
+              autocomplete="off"
+              required
+            />
           </label>
 
-          <label style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px;">
-            <span>差し込み種別</span>
-            <select id="injectTypeSelect" class="extra-note-input">
-              <option value="check_result">判定結果・調査結果</option>
-              <option value="secret_fact">秘密・思い出した事実</option>
-              <option value="situation_note">状況変化・補足</option>
-            </select>
+          <label class="gm-field">
+            <span>対象行動・前提（任意）</span>
+            <input
+              id="contextLabelInput"
+              type="text"
+              class="extra-note-input"
+              placeholder="例：スカウト観察判定（目標12 / 達成値14 成功）"
+              autocomplete="off"
+            />
           </label>
+
+          <label class="gm-field">
+            <span>差し込む事実・結果</span>
+            <textarea
+              id="factInput"
+              rows="3"
+              placeholder="例：燭台の裏に小さな鍵穴と古い紋章を見つけた。"
+              required
+            ></textarea>
+          </label>
+
+          <div class="gm-actions">
+            <button type="submit" id="injectSubmitBtn" class="send-btn">情報を差し込む</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ② 全体チャットAIキック -->
+      <section class="doc-card">
+        <div class="portal-card-header">
+          <h2 class="portal-card-title">② 全体チャットAIキック</h2>
+          <span class="portal-tag">Discord / ai_kick</span>
         </div>
+        <p class="portal-card-desc">
+          直近Discordログとシート状態を読み込み、チェックしたAIに上から順で発言させます。
+        </p>
 
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>会話ID（conversation_id）</span>
-          <input
-            id="conversationIdInput"
-            type="text"
-            class="extra-note-input"
-            placeholder="PLからコピーした conversation_id を貼り付け"
-            autocomplete="off"
-            required
-          />
-        </label>
+        <form id="groupKickForm" class="gm-form gm-mt-10">
+          <div class="gm-field">
+            <span>発言させるAIキャラクター（複数選択可・上から順に発言）</span>
+            <div id="groupKickTargetList" class="gm-target-box">
+              <div class="system-notice">キャラクター一覧を読み込み中...</div>
+            </div>
+          </div>
 
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>対象行動・前提（任意・例：〇〇の調査／目標値12 達成値15 成功）</span>
-          <input
-            id="contextLabelInput"
-            type="text"
-            class="extra-note-input"
-            placeholder="例：棚の奥を調べた判定（成功）"
-            autocomplete="off"
-          />
-        </label>
+          <label class="gm-field">
+            <span>全体共通のGM補足・状況指示（任意）</span>
+            <textarea
+              id="groupCommonNoteInput"
+              rows="3"
+              placeholder="例：NPCの言葉を受けて、それぞれの視点で反応・相談してください。"
+            ></textarea>
+          </label>
 
-        <label style="display: flex; flex-direction: column; gap: 4px;">
-          <span>差し込む事実・結果</span>
-          <textarea
-            id="factInput"
-            rows="3"
-            placeholder="例：調べてみた結果、隠し扉の鍵は古い燭台の裏に隠されていた。"
-            required
-          ></textarea>
-        </label>
+          <div class="gm-actions">
+            <button type="submit" id="groupKickSubmitBtn" class="send-btn">選択したAIを発言させる</button>
+          </div>
+        </form>
+      </section>
+    </div>
 
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <button type="submit" id="injectSubmitBtn" class="send-btn">情報を差し込む</button>
-          <button type="button" id="clearHistoryBtn" class="sub-btn">差し込み履歴をクリア</button>
+    <!-- ===================================================================
+         下段2カラム：左＝全体チャットNPCポスト / 右＝全体チャットGM（通知＋シート連動）
+         =================================================================== -->
+    <div class="gm-grid-2">
+      <!-- ③ 全体チャットNPCポスト -->
+      <section class="doc-card">
+        <div class="portal-card-header">
+          <h2 class="portal-card-title">③ 全体チャットNPCポスト</h2>
+          <span class="portal-tag">Discord / npc_post</span>
         </div>
-      </form>
-    </section>
+        <p class="portal-card-desc">
+          プリセット／シート情報から表示名・アイコンURLを呼び出しつつ、手入力で上書きしてNPC発言を投稿します。
+        </p>
 
-    <section class="doc-card" style="margin-top: 16px;">
+        <form id="npcPostForm" class="gm-form gm-mt-10">
+          <div class="gm-preset-bar">
+            <span class="gm-preset-label">プリセット:</span>
+            <div id="npcPresetButtons" class="gm-preset-buttons"></div>
+          </div>
+
+          <div class="gm-row gm-align-center">
+            <img
+              id="npcAvatarPreview"
+              src=""
+              alt="NPCアイコン"
+              class="gm-avatar-preview"
+            />
+            <label class="gm-field">
+              <span>NPC表示名（username）</span>
+              <input
+                id="npcUsernameInput"
+                type="text"
+                class="extra-note-input"
+                placeholder="例：酒場の主人"
+                required
+              />
+            </label>
+          </div>
+
+          <label class="gm-field">
+            <span>アバターURL（avatar_url・任意）</span>
+            <input
+              id="npcAvatarUrlInput"
+              type="url"
+              class="extra-note-input"
+              placeholder="https://example.com/npc-avatar.png"
+            />
+          </label>
+
+          <label class="gm-field">
+            <span>NPCセリフ本文</span>
+            <textarea
+              id="npcContentInput"
+              rows="4"
+              placeholder="例：「ほう、あんたらが噂の冒険者かい？ 最近の神殿の話なら……」"
+              required
+            ></textarea>
+          </label>
+
+          <div class="gm-actions">
+            <button type="submit" id="npcPostSubmitBtn" class="send-btn">NPC発言を投稿</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ④ 全体チャットGM（システム通知＋シート状態連動） -->
+      <section class="doc-card">
+        <div class="portal-card-header">
+          <h2 class="portal-card-title">④ 全体チャットGM（通知＋シート連動）</h2>
+          <span class="portal-tag">システム通知 / シート更新</span>
+        </div>
+        <p class="portal-card-desc">
+          場面転換や進行アナウンスを投稿し、連動チェック時は対象キャラのシート（場所・同席者上書き／経緯追記）を更新します。
+        </p>
+
+        <form id="gmNoticeForm" class="gm-form gm-mt-10">
+          <div class="gm-preset-bar">
+            <span class="gm-preset-label">通知定型:</span>
+            <div id="gmPresetButtons" class="gm-preset-buttons"></div>
+          </div>
+
+          <div class="gm-row gm-align-center">
+            <img
+              id="gmAvatarPreview"
+              src=""
+              alt="GMアイコン"
+              class="gm-avatar-preview"
+            />
+            <label class="gm-field">
+              <span>送信者表示名</span>
+              <input
+                id="gmUsernameInput"
+                type="text"
+                class="extra-note-input"
+                value="GM進行"
+                required
+              />
+            </label>
+            <label class="gm-field">
+              <span>GMアイコンURL（任意）</span>
+              <input
+                id="gmAvatarUrlInput"
+                type="url"
+                class="extra-note-input"
+                placeholder="https://example.com/gm-avatar.png"
+              />
+            </label>
+          </div>
+
+          <label class="gm-field">
+            <span>システム通知本文</span>
+            <textarea
+              id="gmNoticeContentInput"
+              rows="3"
+              placeholder="例：━━━ シーン転換：【酒場『銀の杯』】 ━━━"
+              required
+            ></textarea>
+          </label>
+
+          <label class="gm-checkbox-row">
+            <input type="checkbox" id="gmFormatQuoteCheckbox" checked />
+            <span>引用ブロック（<code>&gt; </code>）でシステム通知として整形して投稿する</span>
+          </label>
+
+          <div class="gm-target-box">
+            <label class="gm-checkbox-row gm-checkbox-strong">
+              <input type="checkbox" id="gmSyncSheetCheckbox" checked />
+              <span>送信と同時にスプレッドシートの状態を更新する</span>
+            </label>
+
+            <div class="gm-field">
+              <span>更新対象キャラ（別行動時は該当キャラのみ選択）</span>
+              <div class="gm-row gm-align-center">
+                <button type="button" id="gmSelectAllCharsBtn" class="sub-btn">全員選択</button>
+                <button type="button" id="gmClearCharsBtn" class="sub-btn">選択解除</button>
+                <div id="gmSheetTargetChecks" class="gm-preset-buttons"></div>
+              </div>
+            </div>
+
+            <div class="gm-row">
+              <label class="gm-field">
+                <span>current_scene（場所・上書き・空欄なら変更なし）</span>
+                <input
+                  id="gmUpdateSceneInput"
+                  type="text"
+                  class="extra-note-input"
+                  placeholder="例：酒場"
+                />
+              </label>
+
+              <label class="gm-field">
+                <span>party_members（同席者・上書き・空欄なら変更なし）</span>
+                <input
+                  id="gmUpdateMembersInput"
+                  type="text"
+                  class="extra-note-input"
+                  placeholder="例：レオン、こころ"
+                />
+              </label>
+            </div>
+
+            <label class="gm-field">
+              <span>memory_log（直近の経緯・末尾追記・空欄なら変更なし）</span>
+              <input
+                id="gmUpdateMemoryInput"
+                type="text"
+                class="extra-note-input"
+                placeholder="例：神殿には入れないため酒場で情報収集することになった"
+              />
+            </label>
+          </div>
+
+          <div class="gm-actions">
+            <button type="submit" id="gmNoticeSubmitBtn" class="send-btn">GM通知（＋シート連動）を送信</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         ⑤ 実行ログエリア
+         =================================================================== -->
+    <section class="doc-card">
       <div class="portal-card-header">
-        <h2 class="portal-card-title">差し込み実行ログ（GM確認用）</h2>
-        <span class="portal-tag is-dev">裏ルート履歴</span>
+        <h2 class="portal-card-title">⑤ 実行ログ</h2>
+        <div class="gm-header-actions">
+          <span class="portal-tag is-dev">統合履歴</span>
+          <button type="button" id="clearAllLogsBtn" class="sub-btn">ログをクリア</button>
+        </div>
       </div>
-      <div id="injectLog" class="chat-log" aria-live="polite" style="min-height: 140px; max-height: 360px;">
-        <div class="system-notice">まだ情報の差し込みは行われていません。</div>
+      <div id="unifiedLog" class="chat-log gm-log-box gm-mt-10" aria-live="polite">
+        <div class="system-notice">操作ログがここに表示されます。</div>
       </div>
     </section>
   </main>

@@ -5,14 +5,63 @@
     defaultGroupKickWorkerUrl: "https://hamap-group-kick.uncured-ham.workers.dev",
     localDifyBaseUrl: "http://localhost/v1",
     userBase: "hamap_tester",
+    maxInjectTabs: 3,
     charNames: {
       aibo_a: "レオン",
       aibo_b: "こころ",
       proxy_pc1: "ガレス",
     },
+    // NPCプリセット（必要に応じて増減・調整してください）
+    npcPresets: [
+      {
+        label: "モブNPC（手入力）",
+        username: "",
+        avatar_url: "",
+        content: "",
+      },
+      {
+        label: "酒場の店主",
+        username: "酒場の店主",
+        avatar_url: "",
+        content: "「いらっしゃい。旅人さんかい？ 最近の噂なら耳に入っているよ。」",
+      },
+      {
+        label: "ギルド受付",
+        username: "冒険者ギルド受付",
+        avatar_url: "",
+        content: "「依頼の確認ですね。詳しい条件と報酬はこちらになります。」",
+      },
+    ],
+    // GM通知プリセット
+    gmPresets: [
+      {
+        label: "シーン転換",
+        username: "GM進行",
+        avatar_url: "",
+        content: "━━━ シーン転換：【新規エリア名】 ━━━\n周囲の状況を確認してください。",
+        quote: true,
+      },
+      {
+        label: "判定・進行アナウンス",
+        username: "GM進行",
+        avatar_url: "",
+        content: "【進行】状況が動きました。行動宣言や必要な判定を行ってください。",
+        quote: true,
+      },
+      {
+        label: "パーティ分割案内",
+        username: "GM進行",
+        avatar_url: "",
+        content: "【別行動】ここから二手に分かれて行動します。それぞれの班で進行します。",
+        quote: true,
+      },
+    ],
   };
 
-  const GROUP_SETTINGS_STORAGE_KEY = "hamap_group_kick_ui_v1";
+  const STORAGE_KEYS = {
+    groupSettings: "hamap_group_kick_ui_v1",
+    convByChar: "hamap_gm_conv_by_char_v1",
+  };
 
   const TYPE_LABELS = {
     check_result: "判定結果・調査結果",
@@ -20,23 +69,22 @@
     situation_note: "状況変化・補足",
   };
 
-  // 共通ヘッダ
+  // 要素参照
   const targetModeBadge = document.getElementById("targetModeBadge");
+  const reloadGasBtn = document.getElementById("reloadGasBtn");
+  const saveCommonSettingsBtn = document.getElementById("saveCommonSettingsBtn");
+  const quickSheetSyncBtn = document.getElementById("quickSheetSyncBtn");
+  const sheetSyncStatus = document.getElementById("sheetSyncStatus");
 
-  // 全体チャットキックUI
-  const groupKickForm = document.getElementById("groupKickForm");
   const groupKickWorkerUrlInput = document.getElementById("groupKickWorkerUrlInput");
   const discordChannelIdInput = document.getElementById("discordChannelIdInput");
   const discordThreadIdInput = document.getElementById("discordThreadIdInput");
   const logLimitInput = document.getElementById("logLimitInput");
   const partyMembersInput = document.getElementById("partyMembersInput");
-  const groupKickTargetList = document.getElementById("groupKickTargetList");
-  const groupCommonNoteInput = document.getElementById("groupCommonNoteInput");
-  const groupKickSubmitBtn = document.getElementById("groupKickSubmitBtn");
-  const clearGroupKickLogBtn = document.getElementById("clearGroupKickLogBtn");
-  const groupKickLog = document.getElementById("groupKickLog");
+  const globalSceneInput = document.getElementById("globalSceneInput");
 
-  // 既存：裏ルート情報差し込みUI
+  // ① 会話差し込み（最大3キャラ）
+  const injectCharTabs = document.getElementById("injectCharTabs");
   const injectForm = document.getElementById("injectForm");
   const charSelect = document.getElementById("charSelect");
   const injectTypeSelect = document.getElementById("injectTypeSelect");
@@ -44,22 +92,55 @@
   const contextLabelInput = document.getElementById("contextLabelInput");
   const factInput = document.getElementById("factInput");
   const injectSubmitBtn = document.getElementById("injectSubmitBtn");
-  const clearHistoryBtn = document.getElementById("clearHistoryBtn");
-  const injectLog = document.getElementById("injectLog");
 
-  let isSubmitting = false;
-  let isGroupKicking = false;
+  // ② 全体チャットAIキック
+  const groupKickForm = document.getElementById("groupKickForm");
+  const groupKickTargetList = document.getElementById("groupKickTargetList");
+  const groupCommonNoteInput = document.getElementById("groupCommonNoteInput");
+  const groupKickSubmitBtn = document.getElementById("groupKickSubmitBtn");
+
+  // ③ 全体チャットNPCポスト
+  const npcPostForm = document.getElementById("npcPostForm");
+  const npcPresetButtons = document.getElementById("npcPresetButtons");
+  const npcAvatarPreview = document.getElementById("npcAvatarPreview");
+  const npcUsernameInput = document.getElementById("npcUsernameInput");
+  const npcAvatarUrlInput = document.getElementById("npcAvatarUrlInput");
+  const npcContentInput = document.getElementById("npcContentInput");
+  const npcPostSubmitBtn = document.getElementById("npcPostSubmitBtn");
+
+  // ④ 全体チャットGM
+  const gmNoticeForm = document.getElementById("gmNoticeForm");
+  const gmPresetButtons = document.getElementById("gmPresetButtons");
+  const gmAvatarPreview = document.getElementById("gmAvatarPreview");
+  const gmUsernameInput = document.getElementById("gmUsernameInput");
+  const gmAvatarUrlInput = document.getElementById("gmAvatarUrlInput");
+  const gmNoticeContentInput = document.getElementById("gmNoticeContentInput");
+  const gmFormatQuoteCheckbox = document.getElementById("gmFormatQuoteCheckbox");
+  const gmSyncSheetCheckbox = document.getElementById("gmSyncSheetCheckbox");
+  const gmSelectAllCharsBtn = document.getElementById("gmSelectAllCharsBtn");
+  const gmClearCharsBtn = document.getElementById("gmClearCharsBtn");
+  const gmSheetTargetChecks = document.getElementById("gmSheetTargetChecks");
+  const gmUpdateSceneInput = document.getElementById("gmUpdateSceneInput");
+  const gmUpdateMembersInput = document.getElementById("gmUpdateMembersInput");
+  const gmUpdateMemoryInput = document.getElementById("gmUpdateMemoryInput");
+  const gmNoticeSubmitBtn = document.getElementById("gmNoticeSubmitBtn");
+
+  // ⑤ 統合ログ
+  const unifiedLog = document.getElementById("unifiedLog");
+  const clearAllLogsBtn = document.getElementById("clearAllLogsBtn");
+
+  // 状態
+  let isBusy = false;
   let hasLoggedAny = false;
-  let hasGroupKickLoggedAny = false;
-
+  let activeInjectCharId = "aibo_a";
   let loadedCharacters = [
-    { char_id: "aibo_a", char_name: "レオン", avatar_url: "" },
-    { char_id: "aibo_b", char_name: "こころ", avatar_url: "" },
-    { char_id: "proxy_pc1", char_name: "ガレス", avatar_url: "" },
+    { char_id: "aibo_a", char_name: "レオン", avatar_url: "", current_scene: "", party_members: "" },
+    { char_id: "aibo_b", char_name: "こころ", avatar_url: "", current_scene: "", party_members: "" },
+    { char_id: "proxy_pc1", char_name: "ガレス", avatar_url: "", current_scene: "", party_members: "" },
   ];
 
   // =========================================================================
-  // 1. 接続先解決（index.html / conn-config.js と共通）
+  // 1. 接続先・共通設定・会話ID保存
   // =========================================================================
   function resolveDifyTarget() {
     const localCfg = window.LOCAL_DIFY_CONFIG && typeof window.LOCAL_DIFY_CONFIG === "object"
@@ -79,9 +160,7 @@
       mode: "tunnel",
       label: "Worker経由",
       endpoint: `${proxyBase}/chat-messages`,
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       tunnelUrl: "",
       vpsBaseUrl: "",
     };
@@ -93,6 +172,12 @@
     return trimmed.endsWith("/v1") ? trimmed : `${trimmed}/v1`;
   }
 
+  function getWorkerUrl() {
+    return (groupKickWorkerUrlInput?.value || CONFIG.defaultGroupKickWorkerUrl || "")
+      .trim()
+      .replace(/\/+$/, "");
+  }
+
   function updateTargetBadge() {
     const target = resolveDifyTarget();
     if (!targetModeBadge) return;
@@ -100,32 +185,30 @@
     targetModeBadge.title = target.endpoint;
   }
 
-  // =========================================================================
-  // 2. 全体チャットWorker用 設定の保存・復元 & キャラ一覧UI生成
-  // =========================================================================
-  function loadGroupUiSettings() {
+  function loadCommonSettings() {
     try {
-      const raw = localStorage.getItem(GROUP_SETTINGS_STORAGE_KEY);
-      if (!raw) return {};
-      return JSON.parse(raw) || {};
+      const raw = localStorage.getItem(STORAGE_KEYS.groupSettings);
+      return raw ? JSON.parse(raw) || {} : {};
     } catch {
       return {};
     }
   }
 
-  function saveGroupUiSettings() {
+  function saveCommonSettings() {
     const data = {
-      workerUrl: groupKickWorkerUrlInput?.value.trim() || "",
-      channelId: discordChannelIdInput?.value.trim() || "",
-      threadId: discordThreadIdInput?.value.trim() || "",
+      workerUrl: (groupKickWorkerUrlInput?.value || "").trim(),
+      channelId: (discordChannelIdInput?.value || "").trim(),
+      threadId: (discordThreadIdInput?.value || "").trim(),
       limit: Number(logLimitInput?.value || 20),
-      partyMembers: partyMembersInput?.value.trim() || "",
+      partyMembers: (partyMembersInput?.value || "").trim(),
+      currentScene: (globalSceneInput?.value || "").trim(),
     };
-    localStorage.setItem(GROUP_SETTINGS_STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEYS.groupSettings, JSON.stringify(data));
+    appendLog("共通設定保存", `Worker / チャンネル・スレッド / シーン設定を保存しました。`);
   }
 
-  function restoreGroupUiSettings() {
-    const saved = loadGroupUiSettings();
+  function restoreCommonSettings() {
+    const saved = loadCommonSettings();
     if (groupKickWorkerUrlInput) {
       groupKickWorkerUrlInput.value = saved.workerUrl || CONFIG.defaultGroupKickWorkerUrl;
     }
@@ -141,9 +224,147 @@
     if (partyMembersInput && saved.partyMembers) {
       partyMembersInput.value = saved.partyMembers;
     }
+    if (globalSceneInput && saved.currentScene) {
+      globalSceneInput.value = saved.currentScene;
+    }
   }
 
-  function renderGroupKickTargetList() {
+  function loadConvMap() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.convByChar);
+      return raw ? JSON.parse(raw) || {} : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveConvIdForChar(charId, convId) {
+    if (!charId || !convId) return;
+    const map = loadConvMap();
+    map[charId] = convId.trim();
+    localStorage.setItem(STORAGE_KEYS.convByChar, JSON.stringify(map));
+  }
+
+  // =========================================================================
+  // 2. ログ出力
+  // =========================================================================
+  function appendLog(title, detail, isError = false) {
+    if (!unifiedLog) return;
+    if (!hasLoggedAny) {
+      unifiedLog.innerHTML = "";
+      hasLoggedAny = true;
+    }
+
+    const now = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    if (isError) {
+      const notice = document.createElement("div");
+      notice.className = "system-notice";
+      notice.textContent = `[${now}] ${title}: ${detail}`;
+      unifiedLog.appendChild(notice);
+    } else {
+      const wrapper = document.createElement("div");
+      wrapper.className = "msg-wrapper assistant";
+
+      const label = document.createElement("div");
+      label.className = "speaker-label";
+      label.textContent = `[${now}] ${title}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg assistant";
+      bubble.textContent = detail;
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(bubble);
+      unifiedLog.appendChild(wrapper);
+    }
+
+    unifiedLog.scrollTop = unifiedLog.scrollHeight;
+  }
+
+  function setBusyState(busy) {
+    isBusy = busy;
+    [
+      injectSubmitBtn,
+      groupKickSubmitBtn,
+      npcPostSubmitBtn,
+      gmNoticeSubmitBtn,
+      quickSheetSyncBtn,
+    ].forEach((btn) => {
+      if (btn) btn.disabled = busy;
+    });
+  }
+
+  // =========================================================================
+  // 3. GASキャラ一覧取得 & 各UI描画（最大3キャラタブ・キック対象・シート連動対象）
+  // =========================================================================
+  function getInjectCandidateChars() {
+    return loadedCharacters.slice(0, CONFIG.maxInjectTabs);
+  }
+
+  function renderInjectTabsAndSelect() {
+    const candidates = getInjectCandidateChars();
+    if (!candidates.some((c) => c.char_id === activeInjectCharId)) {
+      activeInjectCharId = candidates[0]?.char_id || "aibo_a";
+    }
+
+    if (injectCharTabs) {
+      injectCharTabs.innerHTML = "";
+      candidates.forEach((char) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `gm-char-tab${char.char_id === activeInjectCharId ? " is-active" : ""}`;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", String(char.char_id === activeInjectCharId));
+        btn.textContent = `${char.char_name}（${char.char_id}）`;
+        btn.addEventListener("click", () => {
+          selectInjectChar(char.char_id);
+        });
+        injectCharTabs.appendChild(btn);
+      });
+    }
+
+    if (charSelect) {
+      charSelect.innerHTML = "";
+      candidates.forEach((char) => {
+        const opt = document.createElement("option");
+        opt.value = char.char_id;
+        opt.dataset.charName = char.char_name;
+        opt.textContent = `${char.char_name}（${char.char_id}）`;
+        charSelect.appendChild(opt);
+      });
+      charSelect.value = activeInjectCharId;
+    }
+
+    const convMap = loadConvMap();
+    if (conversationIdInput && convMap[activeInjectCharId] && !conversationIdInput.value) {
+      conversationIdInput.value = convMap[activeInjectCharId];
+    }
+  }
+
+  function selectInjectChar(charId) {
+    activeInjectCharId = charId;
+    if (charSelect && charSelect.value !== charId) {
+      charSelect.value = charId;
+    }
+    const convMap = loadConvMap();
+    if (conversationIdInput) {
+      conversationIdInput.value = convMap[charId] || "";
+    }
+    renderInjectTabsAndSelect();
+  }
+
+  charSelect?.addEventListener("change", () => {
+    selectInjectChar(charSelect.value);
+  });
+
+  conversationIdInput?.addEventListener("change", () => {
+    const val = conversationIdInput.value.trim();
+    if (val && activeInjectCharId) {
+      saveConvIdForChar(activeInjectCharId, val);
+    }
+  });
+
+  function renderGroupKickTargets() {
     if (!groupKickTargetList) return;
     groupKickTargetList.innerHTML = "";
 
@@ -158,31 +379,29 @@
       label.style.display = "flex";
       label.style.alignItems = "center";
       label.style.gap = "6px";
-      label.style.minWidth = "170px";
+      label.style.minWidth = "175px";
       label.style.cursor = "pointer";
 
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.className = "group-target-checkbox";
-      checkbox.dataset.charId = char.char_id;
-      checkbox.dataset.charName = char.char_name;
-      checkbox.dataset.avatarUrl = char.avatar_url || "";
-      if (idx === 0) {
-        checkbox.checked = true;
-      }
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "group-target-checkbox";
+      cb.dataset.charId = char.char_id;
+      cb.dataset.charName = char.char_name;
+      cb.dataset.avatarUrl = char.avatar_url || "";
+      if (idx === 0) cb.checked = true;
 
-      const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${char.char_name}（${char.char_id}）`;
+      const span = document.createElement("span");
+      span.textContent = `${char.char_name}（${char.char_id}）`;
 
-      label.appendChild(checkbox);
-      label.appendChild(nameSpan);
+      label.appendChild(cb);
+      label.appendChild(span);
 
       const noteInput = document.createElement("input");
       noteInput.type = "text";
       noteInput.className = "extra-note-input group-target-note";
       noteInput.dataset.charId = char.char_id;
       noteInput.style.flex = "1";
-      noteInput.style.minWidth = "200px";
+      noteInput.style.minWidth = "180px";
       noteInput.placeholder = `${char.char_name}への個別補足（任意）`;
 
       row.appendChild(label);
@@ -191,244 +410,158 @@
     });
   }
 
-  function appendLogToContainer(container, flagRef, title, detail, isError = false) {
-    if (!container) return;
-    if (!flagRef.value) {
-      container.innerHTML = "";
-      flagRef.value = true;
-    }
-    const item = document.createElement("div");
-    item.className = isError ? "system-notice" : "msg-wrapper assistant";
+  function renderGmSheetTargetChecks() {
+    if (!gmSheetTargetChecks) return;
+    gmSheetTargetChecks.innerHTML = "";
 
-    if (isError) {
-      item.textContent = `${title}: ${detail}`;
-    } else {
-      const label = document.createElement("div");
-      label.className = "speaker-label";
-      label.textContent = title;
+    loadedCharacters.forEach((char) => {
+      const chip = document.createElement("label");
+      chip.className = "gm-check-chip";
 
-      const bubble = document.createElement("div");
-      bubble.className = "msg assistant";
-      bubble.textContent = detail;
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "gm-sheet-char-checkbox";
+      cb.value = char.char_id;
+      cb.checked = true;
 
-      item.appendChild(label);
-      item.appendChild(bubble);
-    }
+      const text = document.createElement("span");
+      text.textContent = char.char_name;
 
-    container.appendChild(item);
-    container.scrollTop = container.scrollHeight;
-  }
-
-  // =========================================================================
-  // 3. 全体チャットWorker 実行処理
-  // =========================================================================
-  groupKickForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (isGroupKicking) return;
-
-    const workerUrl = (groupKickWorkerUrlInput?.value || "").trim().replace(/\/+$/, "");
-    const channelId = (discordChannelIdInput?.value || "").trim();
-    const threadId = (discordThreadIdInput?.value || "").trim();
-    const limit = Number(logLimitInput?.value || 20);
-    const commonGmNote = (groupCommonNoteInput?.value || "").trim();
-    const partyMembers = (partyMembersInput?.value || "")
-      .split(/[、,]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    if (!workerUrl) {
-      appendLogToContainer(
-        groupKickLog,
-        { get value() { return hasGroupKickLoggedAny; }, set value(v) { hasGroupKickLoggedAny = v; } },
-        "入力エラー",
-        "全体チャットWorker URLを入力してください。",
-        true
-      );
-      return;
-    }
-
-    if (!channelId && !threadId) {
-      appendLogToContainer(
-        groupKickLog,
-        { get value() { return hasGroupKickLoggedAny; }, set value(v) { hasGroupKickLoggedAny = v; } },
-        "入力エラー",
-        "channel_id または thread_id のどちらかを入力してください。",
-        true
-      );
-      return;
-    }
-
-    const checkboxes = Array.from(document.querySelectorAll(".group-target-checkbox:checked"));
-    if (checkboxes.length === 0) {
-      appendLogToContainer(
-        groupKickLog,
-        { get value() { return hasGroupKickLoggedAny; }, set value(v) { hasGroupKickLoggedAny = v; } },
-        "入力エラー",
-        "発言させるAIキャラクターを1人以上チェックしてください。",
-        true
-      );
-      return;
-    }
-
-    const connTarget = resolveDifyTarget();
-    if (connTarget.mode === "local") {
-      appendLogToContainer(
-        groupKickLog,
-        { get value() { return hasGroupKickLoggedAny; }, set value(v) { hasGroupKickLoggedAny = v; } },
-        "接続先エラー",
-        "現在『① ローカル直結』になっています。Cloudflare WorkerからDifyへ接続するため、ポータル画面（index.html）で『② クイックトンネル』に切り替えてURLを保存してください。",
-        true
-      );
-      return;
-    }
-
-    if (connTarget.mode === "tunnel" && !connTarget.tunnelUrl) {
-      appendLogToContainer(
-        groupKickLog,
-        { get value() { return hasGroupKickLoggedAny; }, set value(v) { hasGroupKickLoggedAny = v; } },
-        "接続先エラー",
-        "クイックトンネルURLが未設定です。ポータル画面（index.html）から設定してください。",
-        true
-      );
-      return;
-    }
-
-    const targets = checkboxes.map((cb) => {
-      const cid = cb.dataset.charId || "";
-      const noteEl = document.querySelector(`.group-target-note[data-char-id="${CSS.escape(cid)}"]`);
-      return {
-        char_id: cid,
-        char_name: cb.dataset.charName || cid,
-        avatar_url: cb.dataset.avatarUrl || "",
-        gm_note: noteEl ? noteEl.value.trim() : "",
-      };
+      chip.appendChild(cb);
+      chip.appendChild(text);
+      gmSheetTargetChecks.appendChild(chip);
     });
-
-    saveGroupUiSettings();
-
-    const payload = {
-      mode: "ai_kick",
-      channel_id: channelId,
-      thread_id: threadId,
-      party_members: partyMembers,
-      targets,
-      gm_note: commonGmNote,
-      limit,
-      inputs: {
-        connection_mode: connTarget.mode,
-        tunnel_url: connTarget.mode === "tunnel" ? ensureDifyV1BaseUrl(connTarget.tunnelUrl) : "",
-        vps_base_url: connTarget.mode === "vps" ? ensureDifyV1BaseUrl(connTarget.vpsBaseUrl) : "",
-      },
-    };
-
-    isGroupKicking = true;
-    groupKickSubmitBtn.disabled = true;
-    groupKickSubmitBtn.textContent = "AI発言キック実行中...";
-
-    const logFlagRef = {
-      get value() { return hasGroupKickLoggedAny; },
-      set value(v) { hasGroupKickLoggedAny = v; },
-    };
-
-    try {
-      const res = await fetch(workerUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        const errMsg = data?.error || `HTTP ${res.status} ${res.statusText}`;
-        throw new Error(errMsg);
-      }
-
-      const lines = (data.results || []).map((r) => {
-        const status = r.posted ? "投稿済" : "未投稿（空応答）";
-        return `【${r.char_name}（${status}）】\n${r.answer || "（応答なし）"}`;
-      });
-
-      appendLogToContainer(
-        groupKickLog,
-        logFlagRef,
-        `キック完了（対象ID: ${data.target_channel_or_thread_id}）`,
-        lines.join("\n\n") || "完了しました。"
-      );
-    } catch (err) {
-      console.error(err);
-      appendLogToContainer(groupKickLog, logFlagRef, "キックエラー", err.message, true);
-    } finally {
-      isGroupKicking = false;
-      groupKickSubmitBtn.disabled = false;
-      groupKickSubmitBtn.textContent = "選択したAIを発言させる";
-    }
-  });
-
-  clearGroupKickLogBtn?.addEventListener("click", () => {
-    if (groupKickLog) {
-      groupKickLog.innerHTML = `<div class="system-notice">実行ログをクリアしました。</div>`;
-    }
-    hasGroupKickLoggedAny = false;
-  });
-
-  // =========================================================================
-  // 4. キャラクター一覧の取得（GAS連携）
-  // =========================================================================
-  function getSelectedCharName(charId) {
-    const opt = charSelect?.querySelector(`option[value="${CSS.escape(charId)}"]`);
-    if (opt?.dataset.charName) return opt.dataset.charName;
-    return CONFIG.charNames[charId] || charId;
   }
 
-  async function populateCharactersFromGas() {
-    renderGroupKickTargetList();
+  gmSelectAllCharsBtn?.addEventListener("click", () => {
+    document.querySelectorAll(".gm-sheet-char-checkbox").forEach((cb) => {
+      cb.checked = true;
+    });
+  });
+
+  gmClearCharsBtn?.addEventListener("click", () => {
+    document.querySelectorAll(".gm-sheet-char-checkbox").forEach((cb) => {
+      cb.checked = false;
+    });
+  });
+
+  async function loadCharactersFromGas(showFeedback = false) {
+    renderInjectTabsAndSelect();
+    renderGroupKickTargets();
+    renderGmSheetTargetChecks();
+
     if (!CONFIG.gasWebAppUrl) return;
 
     try {
       const res = await fetch(`${CONFIG.gasWebAppUrl}?mode=list`);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (!json.ok || !Array.isArray(json.characters) || json.characters.length === 0) return;
+      if (!json.ok || !Array.isArray(json.characters) || json.characters.length === 0) {
+        throw new Error(json.error || "キャラ一覧が空です");
+      }
 
       loadedCharacters = json.characters
-        .map((char) => {
-          const id = String(char.char_id || "").trim();
+        .map((c) => {
+          const id = String(c.char_id || "").trim();
           if (!id) return null;
           return {
             char_id: id,
-            char_name: String(char.char_name || char.name || CONFIG.charNames[id] || id).trim(),
-            avatar_url: String(char.avatar_url || "").trim(),
+            char_name: String(c.char_name || c.name || CONFIG.charNames[id] || id).trim(),
+            avatar_url: String(c.avatar_url || "").trim(),
+            current_scene: String(c.current_scene || "").trim(),
+            party_members: String(c.party_members || "").trim(),
           };
         })
         .filter(Boolean);
 
-      renderGroupKickTargetList();
-
-      if (charSelect) {
-        const previousValue = charSelect.value;
-        charSelect.innerHTML = "";
-
-        loadedCharacters.forEach((char) => {
-          const option = document.createElement("option");
-          option.value = char.char_id;
-          option.dataset.charName = char.char_name;
-          option.textContent = `${char.char_id}（${char.char_name}）`;
-          charSelect.appendChild(option);
-        });
-
-        if (previousValue && charSelect.querySelector(`option[value="${CSS.escape(previousValue)}"]`)) {
-          charSelect.value = previousValue;
-        }
+      const firstWithScene = loadedCharacters.find((c) => c.current_scene);
+      if (firstWithScene && globalSceneInput && !globalSceneInput.value) {
+        globalSceneInput.value = firstWithScene.current_scene;
       }
-    } catch {
-      // GAS取得失敗時は初期リストのまま継続
+      const firstWithMembers = loadedCharacters.find((c) => c.party_members);
+      if (firstWithMembers && partyMembersInput && !partyMembersInput.value) {
+        partyMembersInput.value = firstWithMembers.party_members;
+      }
+
+      renderInjectTabsAndSelect();
+      renderGroupKickTargets();
+      renderGmSheetTargetChecks();
+
+      if (sheetSyncStatus) {
+        const summary = loadedCharacters
+          .map((c) => `${c.char_name}[${c.current_scene || "未設定"}]`)
+          .join(" / ");
+        sheetSyncStatus.textContent = `GAS読込完了（${loadedCharacters.length}件）: ${summary}`;
+      }
+
+      if (showFeedback) {
+        appendLog("シート再読込", `${loadedCharacters.length}件のキャラクター情報を取得しました。`);
+      }
+    } catch (err) {
+      if (sheetSyncStatus) {
+        sheetSyncStatus.textContent = `GAS読込フォールバック中（${err.message}）`;
+      }
+      if (showFeedback) {
+        appendLog("シート再読込エラー", err.message, true);
+      }
     }
   }
 
   // =========================================================================
-  // 5. 既存：スレッド文脈への情報差し込み（裏ルート）
+  // 4. プリセット・アバタープレビュー
+  // =========================================================================
+  function syncAvatarPreview(inputEl, imgEl) {
+    if (!inputEl || !imgEl) return;
+    const url = inputEl.value.trim();
+    if (url) {
+      imgEl.src = url;
+    } else {
+      imgEl.removeAttribute("src");
+    }
+  }
+
+  npcAvatarUrlInput?.addEventListener("input", () => syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview));
+  gmAvatarUrlInput?.addEventListener("input", () => syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview));
+
+  function renderPresets() {
+    if (npcPresetButtons) {
+      npcPresetButtons.innerHTML = "";
+      CONFIG.npcPresets.forEach((preset) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sub-btn";
+        btn.textContent = preset.label;
+        btn.addEventListener("click", () => {
+          if (npcUsernameInput) npcUsernameInput.value = preset.username;
+          if (npcAvatarUrlInput) npcAvatarUrlInput.value = preset.avatar_url;
+          if (npcContentInput && preset.content) npcContentInput.value = preset.content;
+          syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
+        });
+        npcPresetButtons.appendChild(btn);
+      });
+    }
+
+    if (gmPresetButtons) {
+      gmPresetButtons.innerHTML = "";
+      CONFIG.gmPresets.forEach((preset) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sub-btn";
+        btn.textContent = preset.label;
+        btn.addEventListener("click", () => {
+          if (gmUsernameInput) gmUsernameInput.value = preset.username;
+          if (gmAvatarUrlInput) gmAvatarUrlInput.value = preset.avatar_url;
+          if (gmNoticeContentInput) gmNoticeContentInput.value = preset.content;
+          if (gmFormatQuoteCheckbox) gmFormatQuoteCheckbox.checked = preset.quote !== false;
+          syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview);
+        });
+        gmPresetButtons.appendChild(btn);
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. ① 会話差し込み（Dify /chat-messages）
   // =========================================================================
   function buildGmInjectPrompt({ charId, charName, injectType, contextLabel, fact }) {
     const typeLabel = TYPE_LABELS[injectType] || injectType;
@@ -437,9 +570,7 @@
       `対象キャラクター: ${charName}（${charId}）`,
       `情報種別: ${typeLabel}`,
     ];
-    if (contextLabel) {
-      lines.push(`対象行動・前提: ${contextLabel}`);
-    }
+    if (contextLabel) lines.push(`対象行動・前提: ${contextLabel}`);
     lines.push(`判明した事実・状況: ${fact}`);
     lines.push(
       "扱い指示: これはキャラクター自身が裏で調べた・思い出した・把握した事実として文脈に保持してください。" +
@@ -450,113 +581,339 @@
     return lines.join("\n");
   }
 
-  function appendLogEntry(title, detail, isError = false) {
-    appendLogToContainer(
-      injectLog,
-      { get value() { return hasLoggedAny; }, set value(v) { hasLoggedAny = v; } },
-      title,
-      detail,
-      isError
-    );
-  }
-
-  async function sendInjectionToDify({ charId, charName, conversationId, injectType, contextLabel, fact }) {
-    const target = resolveDifyTarget();
-    if (target.mode === "tunnel" && !target.tunnelUrl) {
-      throw new Error("クイックトンネルURLが未設定です。ポータル画面（index.html）から設定してください。");
-    }
-
-    const query = buildGmInjectPrompt({
-      charId,
-      charName,
-      injectType,
-      contextLabel,
-      fact,
-    });
-
-    const payload = {
-      inputs: {
-        mode: "gm_inject",
-        connection_mode: target.mode,
-        tunnel_url: target.mode === "tunnel" ? target.tunnelUrl : "",
-        vps_base_url: target.mode === "vps" ? target.vpsBaseUrl : "",
-        char_id: charId,
-        char_name: charName,
-        inject_type: injectType,
-        context_label: contextLabel || "",
-        gm_fact: fact,
-      },
-      query,
-      response_mode: "blocking",
-      conversation_id: conversationId,
-      user: `${CONFIG.userBase}_${charId}`,
-    };
-
-    const res = await fetch(target.endpoint, {
-      method: "POST",
-      headers: target.headers,
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      throw new Error(`HTTP ${res.status}: ${errBody || res.statusText}`);
-    }
-
-    return res.json();
-  }
-
   injectForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isBusy) return;
 
-    const charId = charSelect.value.trim();
-    const charName = getSelectedCharName(charId);
-    const conversationId = conversationIdInput.value.trim();
-    const injectType = injectTypeSelect.value;
-    const contextLabel = contextLabelInput.value.trim();
-    const fact = factInput.value.trim();
+    const selectedId = (charSelect?.value || activeInjectCharId || "").trim();
+    const charObj = loadedCharacters.find((c) => c.char_id === selectedId);
+    const charName = charObj?.char_name || CONFIG.charNames[selectedId] || selectedId;
+    const conversationId = (conversationIdInput?.value || "").trim();
+    const injectType = injectTypeSelect?.value || "check_result";
+    const contextLabel = (contextLabelInput?.value || "").trim();
+    const fact = (factInput?.value || "").trim();
 
-    if (!conversationId || !fact) return;
+    if (!selectedId || !conversationId || !fact) return;
 
-    isSubmitting = true;
-    injectSubmitBtn.disabled = true;
-    injectSubmitBtn.textContent = "差し込み中...";
+    const target = resolveDifyTarget();
+    if (target.mode === "tunnel" && !target.tunnelUrl) {
+      appendLog("差し込みエラー", "クイックトンネルURLが未設定です。ポータル画面から設定してください。", true);
+      return;
+    }
 
+    setBusyState(true);
     try {
-      const data = await sendInjectionToDify({
-        charId,
-        charName,
-        conversationId,
-        injectType,
-        contextLabel,
-        fact,
-      });
+      saveConvIdForChar(selectedId, conversationId);
+      const payload = {
+        inputs: {
+          mode: "gm_inject",
+          connection_mode: target.mode,
+          tunnel_url: target.mode === "tunnel" ? target.tunnelUrl : "",
+          vps_base_url: target.mode === "vps" ? target.vpsBaseUrl : "",
+          char_id: selectedId,
+          char_name: charName,
+          inject_type: injectType,
+          context_label: contextLabel,
+          gm_fact: fact,
+        },
+        query: buildGmInjectPrompt({ charId: selectedId, charName, injectType, contextLabel, fact }),
+        response_mode: "blocking",
+        conversation_id: conversationId,
+        user: `${CONFIG.userBase}_${selectedId}`,
+      };
 
+      const res = await fetch(target.endpoint, {
+        method: "POST",
+        headers: target.headers,
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${errBody || res.statusText}`);
+      }
+      const data = await res.json();
       const returnedConvId = data.conversation_id || conversationId;
-      appendLogEntry(
-        `差し込み完了 → ${charName}（${charId}）`,
-        `conv: ${returnedConvId}\n種別: ${TYPE_LABELS[injectType] || injectType}\n事実: ${fact}\nAI受領応答: ${data.answer ?? "（応答なし）"}`
+      saveConvIdForChar(selectedId, returnedConvId);
+
+      appendLog(
+        `会話差し込み完了 → ${charName}（${selectedId}）`,
+        `conv: ${returnedConvId}\n種別: ${TYPE_LABELS[injectType] || injectType}\n事実: ${fact}\n応答: ${data.answer ?? "（応答なし）"}`
       );
-      factInput.value = "";
-      contextLabelInput.value = "";
+      if (factInput) factInput.value = "";
+      if (contextLabelInput) contextLabelInput.value = "";
     } catch (err) {
-      console.error(err);
-      appendLogEntry("差し込みエラー", err.message, true);
+      appendLog("会話差し込みエラー", err.message, true);
     } finally {
-      isSubmitting = false;
-      injectSubmitBtn.disabled = false;
-      injectSubmitBtn.textContent = "情報を差し込む";
+      setBusyState(false);
     }
   });
 
-  clearHistoryBtn?.addEventListener("click", () => {
-    injectLog.innerHTML = `<div class="system-notice">差し込み履歴をクリアしました。</div>`;
+  // =========================================================================
+  // 6. ② 全体チャットAIキック（Worker mode: "ai_kick"）
+  // =========================================================================
+  groupKickForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (isBusy) return;
+
+    const workerUrl = getWorkerUrl();
+    const channelId = (discordChannelIdInput?.value || "").trim();
+    const threadId = (discordThreadIdInput?.value || "").trim();
+    const limit = Number(logLimitInput?.value || 20);
+    const commonGmNote = (groupCommonNoteInput?.value || "").trim();
+    const partyMembers = (partyMembersInput?.value || "")
+      .split(/[、,]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (!workerUrl) {
+      appendLog("AIキックエラー", "全体チャットWorker URLを入力してください。", true);
+      return;
+    }
+    if (!channelId && !threadId) {
+      appendLog("AIキックエラー", "channel_id または thread_id を入力してください。", true);
+      return;
+    }
+
+    const checked = Array.from(document.querySelectorAll(".group-target-checkbox:checked"));
+    if (checked.length === 0) {
+      appendLog("AIキックエラー", "発言させるAIキャラクターを1人以上チェックしてください。", true);
+      return;
+    }
+
+    const connTarget = resolveDifyTarget();
+    if (connTarget.mode === "local") {
+      appendLog("AIキックエラー", "『① ローカル直結』になっています。ポータルで『② クイックトンネル』に切り替えてください。", true);
+      return;
+    }
+    if (connTarget.mode === "tunnel" && !connTarget.tunnelUrl) {
+      appendLog("AIキックエラー", "クイックトンネルURLが未設定です。", true);
+      return;
+    }
+
+    const targets = checked.map((cb) => {
+      const cid = cb.dataset.charId || "";
+      const noteEl = document.querySelector(`.group-target-note[data-char-id="${CSS.escape(cid)}"]`);
+      return {
+        char_id: cid,
+        char_name: cb.dataset.charName || cid,
+        avatar_url: cb.dataset.avatarUrl || "",
+        gm_note: noteEl ? noteEl.value.trim() : "",
+      };
+    });
+
+    setBusyState(true);
+    try {
+      const payload = {
+        mode: "ai_kick",
+        channel_id: channelId,
+        thread_id: threadId,
+        party_members: partyMembers,
+        targets,
+        gm_note: commonGmNote,
+        limit,
+        gas_url: CONFIG.gasWebAppUrl,
+        inputs: {
+          connection_mode: connTarget.mode,
+          tunnel_url: connTarget.mode === "tunnel" ? ensureDifyV1BaseUrl(connTarget.tunnelUrl) : "",
+          vps_base_url: connTarget.mode === "vps" ? ensureDifyV1BaseUrl(connTarget.vpsBaseUrl) : "",
+        },
+      };
+
+      const res = await fetch(workerUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `HTTP ${res.status} ${res.statusText}`);
+      }
+
+      const lines = (data.results || []).map((r) => {
+        const st = r.posted ? "投稿済" : "未投稿";
+        return `【${r.char_name}（${st}）】\n${r.answer || "（応答なし）"}`;
+      });
+      appendLog(`全体AIキック完了（${data.target_channel_or_thread_id}）`, lines.join("\n\n"));
+    } catch (err) {
+      appendLog("全体AIキックエラー", err.message, true);
+    } finally {
+      setBusyState(false);
+    }
+  });
+
+  // =========================================================================
+  // 7. ③ 全体チャットNPCポスト & ④ 全体チャットGM通知＋シート連動（Worker mode: "npc_post"）
+  // =========================================================================
+  async function postNpcOrSystemViaWorker(payload) {
+    const workerUrl = getWorkerUrl();
+    if (!workerUrl) {
+      throw new Error("全体チャットWorker URLを入力してください。");
+    }
+    const channelId = (discordChannelIdInput?.value || "").trim();
+    const threadId = (discordThreadIdInput?.value || "").trim();
+    if (!channelId && !threadId) {
+      throw new Error("channel_id または thread_id を入力してください。");
+    }
+
+    const res = await fetch(workerUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "npc_post",
+        channel_id: channelId,
+        thread_id: threadId,
+        gas_url: CONFIG.gasWebAppUrl,
+        ...payload,
+      }),
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      throw new Error(data?.error || `HTTP ${res.status} ${res.statusText}`);
+    }
+    return data;
+  }
+
+  npcPostForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (isBusy) return;
+
+    const username = (npcUsernameInput?.value || "").trim();
+    const avatarUrl = (npcAvatarUrlInput?.value || "").trim();
+    const content = (npcContentInput?.value || "").trim();
+    if (!username || !content) return;
+
+    setBusyState(true);
+    try {
+      const data = await postNpcOrSystemViaWorker({
+        speaker_type: "npc",
+        username,
+        avatar_url: avatarUrl,
+        content,
+      });
+      appendLog(`NPC発言投稿完了 → ${username}`, `宛先ID: ${data.target_channel_or_thread_id}\n${content}`);
+      if (npcContentInput) npcContentInput.value = "";
+    } catch (err) {
+      appendLog("NPC発言エラー", err.message, true);
+    } finally {
+      setBusyState(false);
+    }
+  });
+
+  gmNoticeForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (isBusy) return;
+
+    const username = (gmUsernameInput?.value || "GM進行").trim();
+    const avatarUrl = (gmAvatarUrlInput?.value || "").trim();
+    const content = (gmNoticeContentInput?.value || "").trim();
+    const formatAsQuote = Boolean(gmFormatQuoteCheckbox?.checked);
+    const syncSheet = Boolean(gmSyncSheetCheckbox?.checked);
+    if (!content) return;
+
+    const selectedCharIds = Array.from(document.querySelectorAll(".gm-sheet-char-checkbox:checked"))
+      .map((cb) => cb.value)
+      .filter(Boolean);
+
+    const currentScene = (gmUpdateSceneInput?.value || "").trim();
+    const partyMembers = (gmUpdateMembersInput?.value || "").trim();
+    const newMemoryLog = (gmUpdateMemoryInput?.value || "").trim();
+
+    if (syncSheet && selectedCharIds.length === 0) {
+      appendLog("GM通知エラー", "シート更新をONにしている場合は、対象キャラを1人以上選択してください。", true);
+      return;
+    }
+
+    setBusyState(true);
+    try {
+      const data = await postNpcOrSystemViaWorker({
+        speaker_type: "system",
+        username,
+        avatar_url: avatarUrl,
+        content,
+        format_as_quote: formatAsQuote,
+        sheet_update: syncSheet
+          ? {
+              enabled: true,
+              target_all: false,
+              char_ids: selectedCharIds,
+              current_scene: currentScene,
+              party_members: partyMembers,
+              new_memory_log: newMemoryLog,
+            }
+          : { enabled: false },
+      });
+
+      if (currentScene && globalSceneInput) globalSceneInput.value = currentScene;
+      if (partyMembers && partyMembersInput) partyMembersInput.value = partyMembers;
+
+      const sheetInfo = data.sheet_updated
+        ? `\nシート更新: 対象[${(data.updated_char_ids || []).join(", ")}] / 項目[${(data.updated_fields || []).join(", ")}]`
+        : "\nシート更新: なし";
+
+      appendLog(`GM通知送信完了 → ${username}`, `宛先ID: ${data.target_channel_or_thread_id}${sheetInfo}\n${content}`);
+      if (newMemoryLog && gmUpdateMemoryInput) gmUpdateMemoryInput.value = "";
+      if (syncSheet) await loadCharactersFromGas(false);
+    } catch (err) {
+      appendLog("GM通知エラー", err.message, true);
+    } finally {
+      setBusyState(false);
+    }
+  });
+
+  // 共通バーからのシート状態一括反映ボタン
+  quickSheetSyncBtn?.addEventListener("click", async () => {
+    if (isBusy) return;
+    const currentScene = (globalSceneInput?.value || "").trim();
+    const partyMembers = (partyMembersInput?.value || "").trim();
+    if (!currentScene && !partyMembers) {
+      appendLog("シート一括反映", "current_scene または party_members を入力してください。", true);
+      return;
+    }
+
+    setBusyState(true);
+    try {
+      const data = await postNpcOrSystemViaWorker({
+        speaker_type: "system",
+        username: (gmUsernameInput?.value || "GM進行").trim(),
+        avatar_url: (gmAvatarUrlInput?.value || "").trim(),
+        content: `【状態更新】シーン: ${currentScene || "変更なし"} / メンバー: ${partyMembers || "変更なし"}`,
+        format_as_quote: true,
+        sheet_update: {
+          enabled: true,
+          target_all: true,
+          current_scene: currentScene,
+          party_members: partyMembers,
+        },
+      });
+      appendLog(
+        "シート状態一括反映完了",
+        `対象: 全員 (${(data.updated_char_ids || []).join(", ")}) / 項目: ${(data.updated_fields || []).join(", ")}`
+      );
+      await loadCharactersFromGas(false);
+    } catch (err) {
+      appendLog("シート一括反映エラー", err.message, true);
+    } finally {
+      setBusyState(false);
+    }
+  });
+
+  // =========================================================================
+  // 8. 初期化・イベント登録
+  // =========================================================================
+  saveCommonSettingsBtn?.addEventListener("click", saveCommonSettings);
+  reloadGasBtn?.addEventListener("click", () => loadCharactersFromGas(true));
+  clearAllLogsBtn?.addEventListener("click", () => {
+    if (unifiedLog) {
+      unifiedLog.innerHTML = `<div class="system-notice">ログをクリアしました。</div>`;
+    }
     hasLoggedAny = false;
   });
 
   window.addEventListener("hamap:conn-config-changed", updateTargetBadge);
-  restoreGroupUiSettings();
+
+  restoreCommonSettings();
   updateTargetBadge();
-  populateCharactersFromGas();
+  renderPresets();
+  loadCharactersFromGas(false);
 })();
