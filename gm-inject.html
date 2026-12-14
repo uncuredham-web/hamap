@@ -272,10 +272,10 @@
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">④ 全体チャットGM（通知＋シート連動）</h2>
-          <span class="portal-tag">システム通知 / シート更新</span>
+          <span class="portal-tag">partner / proxy シート更新</span>
         </div>
         <p class="portal-card-desc">
-          場面転換や進行アナウンスを投稿し、連動チェック時は対象キャラのシート（場所・同席者上書き／経緯追記）を更新します。
+          場面転換や進行アナウンスを投稿し、連動チェック時は対象キャラ（<code>partner</code> / <code>proxy</code>）のシートを更新します。
         </p>
 
         <form id="gmNoticeForm" class="gm-form gm-mt-10">
@@ -335,7 +335,7 @@
             </label>
 
             <div class="gm-field">
-              <span>更新対象キャラ（別行動時は該当キャラのみ選択）</span>
+              <span>更新対象キャラ（partner / proxy・別行動時は該当キャラのみ選択）</span>
               <div class="gm-row gm-align-center">
                 <button type="button" id="gmSelectAllCharsBtn" class="sub-btn">全員選択</button>
                 <button type="button" id="gmClearCharsBtn" class="sub-btn">選択解除</button>

@@ -127,26 +127,30 @@
   // =========================================================================
   // ロール種別フィルタヘルパー
   // =========================================================================
+  function isPartnerOrProxy(roleType) {
+    const r = normalizeRoleType(roleType);
+    return r === "partner" || r === "proxy";
+  }
+
   // ① 会話差し込み（個別トーク）: partner / proxy 対象
   function getInjectCandidateChars() {
-    const filtered = loadedCharacters.filter((c) => {
-      const r = normalizeRoleType(c.role_type);
-      return r === "partner" || r === "proxy";
-    });
+    const filtered = loadedCharacters.filter((c) => isPartnerOrProxy(c.role_type));
     return (filtered.length > 0 ? filtered : loadedCharacters).slice(0, CONFIG.maxInjectTabs);
   }
 
   // ② 全体チャットAIキック: role_type が partner または proxy のみ
   function getAiKickCandidateChars() {
-    return loadedCharacters.filter((c) => {
-      const r = normalizeRoleType(c.role_type);
-      return r === "partner" || r === "proxy";
-    });
+    return loadedCharacters.filter((c) => isPartnerOrProxy(c.role_type));
   }
 
   // ③ 全体チャットNPCポストのプリセット: role_type が npc のみ（＋先頭に「手入力」）
   function getNpcPresetChars() {
     return loadedCharacters.filter((c) => normalizeRoleType(c.role_type) === "npc");
+  }
+
+  // ④ 全体チャットGM（シート連動）および一括シート更新: role_type が partner または proxy のみ
+  function getSheetUpdateTargetChars() {
+    return loadedCharacters.filter((c) => isPartnerOrProxy(c.role_type));
   }
 
   function resolveDifyTarget() {
@@ -419,7 +423,13 @@
     if (!gmSheetTargetChecks) return;
     gmSheetTargetChecks.innerHTML = "";
 
-    loadedCharacters.forEach((char) => {
+    const sheetTargets = getSheetUpdateTargetChars();
+    if (sheetTargets.length === 0) {
+      gmSheetTargetChecks.innerHTML = `<div class="system-notice">更新対象キャラ（partner / proxy）がいません。</div>`;
+      return;
+    }
+
+    sheetTargets.forEach((char) => {
       const chip = document.createElement("label");
       chip.className = "gm-check-chip";
 
@@ -870,16 +880,17 @@
     const syncSheet = Boolean(gmSyncSheetCheckbox?.checked);
     if (!content) return;
 
+    const allowedSheetIds = new Set(getSheetUpdateTargetChars().map((c) => c.char_id));
     const selectedCharIds = Array.from(document.querySelectorAll(".gm-sheet-char-checkbox:checked"))
       .map((cb) => cb.value)
-      .filter(Boolean);
+      .filter((id) => id && allowedSheetIds.has(id));
 
     const currentScene = (gmUpdateSceneInput?.value || "").trim();
     const partyMembers = (gmUpdateMembersInput?.value || "").trim();
     const newMemoryLog = (gmUpdateMemoryInput?.value || "").trim();
 
     if (syncSheet && selectedCharIds.length === 0) {
-      appendLog("GM通知エラー", "シート更新をONにしている場合は、対象キャラを1人以上選択してください。", true);
+      appendLog("GM通知エラー", "シート更新をONにしている場合は、対象キャラ（partner / proxy）を1人以上選択してください。", true);
       return;
     }
 
@@ -929,6 +940,12 @@
       return;
     }
 
+    const sheetTargetIds = getSheetUpdateTargetChars().map((c) => c.char_id);
+    if (sheetTargetIds.length === 0) {
+      appendLog("シート一括反映", "更新対象キャラ（partner / proxy）がいません。", true);
+      return;
+    }
+
     setBusyState(true);
     try {
       const data = await postNpcOrSystemViaWorker({
@@ -939,14 +956,15 @@
         format_as_quote: true,
         sheet_update: {
           enabled: true,
-          target_all: true,
+          target_all: false,
+          char_ids: sheetTargetIds,
           current_scene: currentScene,
           party_members: partyMembers,
         },
       });
       appendLog(
         "シート状態一括反映完了",
-        `対象: 全員 (${(data.updated_char_ids || []).join(", ")}) / 項目: ${(data.updated_fields || []).join(", ")}`
+        `対象（partner / proxy）: [${(data.updated_char_ids || []).join(", ")}] / 項目: ${(data.updated_fields || []).join(", ")}`
       );
       await loadCharactersFromGas(false);
     } catch (err) {
