@@ -1,4 +1,13 @@
 (() => {
+  const GM_AVATAR_URL = "https://uncuredham-web.github.io/hamap/avatars/gm.png";
+  const NPC_AVATAR_BASE = "https://uncuredham-web.github.io/hamap/avatars/npc";
+
+  function buildNpcAvatarUrl(username) {
+    const name = String(username || "").trim();
+    if (!name) return "";
+    return `${NPC_AVATAR_BASE}/${encodeURIComponent(name)}.png`;
+  }
+
   const CONFIG = {
     gasWebAppUrl: "https://script.google.com/macros/s/AKfycbwqGIytlDxh3m7eOYj8iC0UTnnE1ngsn8YTYUpSuuss7LqonsXDaL_5RSqVc2zXV_-J/exec",
     proxyBaseUrl: "https://hamap-dify-proxy.uncured-ham.workers.dev",
@@ -21,13 +30,13 @@
       {
         label: "酒場の店主",
         username: "酒場の店主",
-        avatar_url: "",
+        avatar_url: buildNpcAvatarUrl("酒場の店主"),
         content: "「いらっしゃい。旅人さんかい？ 最近の噂なら耳に入っているよ。」",
       },
       {
         label: "ギルド受付",
         username: "冒険者ギルド受付",
-        avatar_url: "",
+        avatar_url: buildNpcAvatarUrl("冒険者ギルド受付"),
         content: "「依頼の確認ですね。詳しい条件と報酬はこちらになります。」",
       },
     ],
@@ -35,21 +44,21 @@
       {
         label: "シーン転換",
         username: "GM進行",
-        avatar_url: "",
+        avatar_url: GM_AVATAR_URL,
         content: "━━━ シーン転換：【新規エリア名】 ━━━\n周囲の状況を確認してください。",
         quote: true,
       },
       {
         label: "判定・進行アナウンス",
         username: "GM進行",
-        avatar_url: "",
+        avatar_url: GM_AVATAR_URL,
         content: "【進行】状況が動きました。行動宣言や必要な判定を行ってください。",
         quote: true,
       },
       {
         label: "パーティ分割案内",
         username: "GM進行",
-        avatar_url: "",
+        avatar_url: GM_AVATAR_URL,
         content: "【別行動】ここから二手に分かれて行動します。それぞれの班で進行します。",
         quote: true,
       },
@@ -124,15 +133,13 @@
   let isBusy = false;
   let hasLoggedAny = false;
   let activeInjectCharId = "aibo_a";
+  let npcAvatarManuallyEdited = false;
   let loadedCharacters = [
     { char_id: "aibo_a", char_name: "レオン", avatar_url: "", current_scene: "", party_members: "" },
     { char_id: "aibo_b", char_name: "こころ", avatar_url: "", current_scene: "", party_members: "" },
     { char_id: "proxy_pc1", char_name: "ガレス", avatar_url: "", current_scene: "", party_members: "" },
   ];
 
-  // =========================================================================
-  // 1. 接続先・共通設定・会話ID保存
-  // =========================================================================
   function resolveDifyTarget() {
     const localCfg = window.LOCAL_DIFY_CONFIG && typeof window.LOCAL_DIFY_CONFIG === "object"
       ? window.LOCAL_DIFY_CONFIG
@@ -236,9 +243,6 @@
     localStorage.setItem(STORAGE_KEYS.convByChar, JSON.stringify(map));
   }
 
-  // =========================================================================
-  // 2. ログ出力
-  // =========================================================================
   function appendLog(title, detail, isError = false) {
     if (!unifiedLog) return;
     if (!hasLoggedAny) {
@@ -285,9 +289,6 @@
     });
   }
 
-  // =========================================================================
-  // 3. GASキャラ一覧取得 & 各UI描画
-  // =========================================================================
   function getInjectCandidateChars() {
     return loadedCharacters.slice(0, CONFIG.maxInjectTabs);
   }
@@ -498,12 +499,9 @@
     }
   }
 
-  // =========================================================================
-  // 4. プリセット・アバタープレビュー
-  // =========================================================================
-  function syncAvatarPreview(inputEl, imgEl) {
+  function syncAvatarPreview(inputEl, imgEl, fallbackUrl = "") {
     if (!inputEl || !imgEl) return;
-    const url = inputEl.value.trim();
+    const url = inputEl.value.trim() || fallbackUrl;
     if (url) {
       imgEl.src = url;
       imgEl.classList.add("is-loaded");
@@ -513,8 +511,35 @@
     }
   }
 
-  npcAvatarUrlInput?.addEventListener("input", () => syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview));
-  gmAvatarUrlInput?.addEventListener("input", () => syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview));
+  function applyNpcAvatarByName(name) {
+    if (!npcAvatarUrlInput) return;
+    const trimmed = String(name || "").trim();
+    if (!trimmed) {
+      npcAvatarUrlInput.value = "";
+      syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
+      return;
+    }
+    const matched = loadedCharacters.find(
+      (c) => c.char_name === trimmed || c.char_id === trimmed
+    );
+    npcAvatarUrlInput.value = matched?.avatar_url || buildNpcAvatarUrl(trimmed);
+    syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
+  }
+
+  npcUsernameInput?.addEventListener("input", () => {
+    if (!npcAvatarManuallyEdited) {
+      applyNpcAvatarByName(npcUsernameInput.value);
+    }
+  });
+
+  npcAvatarUrlInput?.addEventListener("input", () => {
+    npcAvatarManuallyEdited = npcAvatarUrlInput.value.trim().length > 0;
+    syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
+  });
+
+  gmAvatarUrlInput?.addEventListener("input", () => {
+    syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview, GM_AVATAR_URL);
+  });
 
   function renderPresets() {
     if (npcPresetButtons) {
@@ -525,8 +550,11 @@
         btn.className = "sub-btn";
         btn.textContent = preset.label;
         btn.addEventListener("click", () => {
+          npcAvatarManuallyEdited = false;
           if (npcUsernameInput) npcUsernameInput.value = preset.username;
-          if (npcAvatarUrlInput) npcAvatarUrlInput.value = preset.avatar_url;
+          if (npcAvatarUrlInput) {
+            npcAvatarUrlInput.value = preset.avatar_url || buildNpcAvatarUrl(preset.username);
+          }
           if (npcContentInput && preset.content) npcContentInput.value = preset.content;
           syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
         });
@@ -543,19 +571,22 @@
         btn.textContent = preset.label;
         btn.addEventListener("click", () => {
           if (gmUsernameInput) gmUsernameInput.value = preset.username;
-          if (gmAvatarUrlInput) gmAvatarUrlInput.value = preset.avatar_url;
+          if (gmAvatarUrlInput) gmAvatarUrlInput.value = GM_AVATAR_URL;
           if (gmNoticeContentInput) gmNoticeContentInput.value = preset.content;
           if (gmFormatQuoteCheckbox) gmFormatQuoteCheckbox.checked = preset.quote !== false;
-          syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview);
+          syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview, GM_AVATAR_URL);
         });
         gmPresetButtons.appendChild(btn);
       });
     }
+
+    if (gmAvatarUrlInput && !gmAvatarUrlInput.value.trim()) {
+      gmAvatarUrlInput.value = GM_AVATAR_URL;
+    }
+    syncAvatarPreview(gmAvatarUrlInput, gmAvatarPreview, GM_AVATAR_URL);
+    syncAvatarPreview(npcAvatarUrlInput, npcAvatarPreview);
   }
 
-  // =========================================================================
-  // 5. ① 会話差し込み（Dify /chat-messages）
-  // =========================================================================
   function buildGmInjectPrompt({ charId, charName, injectType, contextLabel, fact }) {
     const typeLabel = TYPE_LABELS[injectType] || injectType;
     const lines = [
@@ -641,9 +672,6 @@
     }
   });
 
-  // =========================================================================
-  // 6. ② 全体チャットAIキック（Worker mode: "ai_kick"）
-  // =========================================================================
   groupKickForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (isBusy) return;
@@ -734,9 +762,6 @@
     }
   });
 
-  // =========================================================================
-  // 7. ③ 全体チャットNPCポスト & ④ 全体チャットGM通知＋シート連動（Worker mode: "npc_post"）
-  // =========================================================================
   async function postNpcOrSystemViaWorker(payload) {
     const workerUrl = getWorkerUrl();
     if (!workerUrl) {
@@ -772,7 +797,7 @@
     if (isBusy) return;
 
     const username = (npcUsernameInput?.value || "").trim();
-    const avatarUrl = (npcAvatarUrlInput?.value || "").trim();
+    const avatarUrl = (npcAvatarUrlInput?.value || "").trim() || buildNpcAvatarUrl(username);
     const content = (npcContentInput?.value || "").trim();
     if (!username || !content) return;
 
@@ -784,7 +809,10 @@
         avatar_url: avatarUrl,
         content,
       });
-      appendLog(`NPC発言投稿完了 → ${username}`, `宛先ID: ${data.target_channel_or_thread_id}\n${content}`);
+      appendLog(
+        `NPC発言投稿完了 → ${username}`,
+        `宛先ID: ${data.target_channel_or_thread_id}\nアイコン: ${avatarUrl || "なし"}\n${content}`
+      );
       if (npcContentInput) npcContentInput.value = "";
     } catch (err) {
       appendLog("NPC発言エラー", err.message, true);
@@ -798,7 +826,7 @@
     if (isBusy) return;
 
     const username = (gmUsernameInput?.value || "GM進行").trim();
-    const avatarUrl = (gmAvatarUrlInput?.value || "").trim();
+    const avatarUrl = (gmAvatarUrlInput?.value || "").trim() || GM_AVATAR_URL;
     const content = (gmNoticeContentInput?.value || "").trim();
     const formatAsQuote = Boolean(gmFormatQuoteCheckbox?.checked);
     const syncSheet = Boolean(gmSyncSheetCheckbox?.checked);
@@ -868,7 +896,7 @@
       const data = await postNpcOrSystemViaWorker({
         speaker_type: "system",
         username: (gmUsernameInput?.value || "GM進行").trim(),
-        avatar_url: (gmAvatarUrlInput?.value || "").trim(),
+        avatar_url: (gmAvatarUrlInput?.value || "").trim() || GM_AVATAR_URL,
         content: `【状態更新】シーン: ${currentScene || "変更なし"} / メンバー: ${partyMembers || "変更なし"}`,
         format_as_quote: true,
         sheet_update: {
@@ -890,9 +918,6 @@
     }
   });
 
-  // =========================================================================
-  // 8. 初期化・起動時トンネル死活チェック・イベント登録
-  // =========================================================================
   saveCommonSettingsBtn?.addEventListener("click", saveCommonSettings);
   reloadGasBtn?.addEventListener("click", () => loadCharactersFromGas(true));
   clearAllLogsBtn?.addEventListener("click", () => {

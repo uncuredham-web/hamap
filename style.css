@@ -246,7 +246,6 @@ body {
   letter-spacing: 0.15em;
 }
 
-/* ポータル画面（index.html）用 */
 .portal-container {
   width: 100%;
   max-width: 720px;
@@ -322,7 +321,6 @@ body {
   border-radius: 4px;
 }
 
-/* 手順書ページ（quick-tunnel.html）用 */
 .doc-back-link {
   text-decoration: none;
   color: var(--text);
@@ -380,7 +378,6 @@ body {
   color: var(--muted);
 }
 
-/* スマホ・PC共通：ポータル内キャラ選択ボタン用 */
 .char-btn-grid {
   margin-top: 12px;
   display: grid;
@@ -427,9 +424,6 @@ a.char-link-btn:hover {
   color: var(--muted);
 }
 
-/* =========================================================================
-   GM統合コンソール（gm-inject.html）
-   ========================================================================= */
 .gm-header-actions {
   display: flex;
   gap: 8px;
@@ -626,7 +620,6 @@ a.char-link-btn:hover {
   }
 }
 
-/* スマホ幅（600px以下）でヘッダーやカードが少し詰まるときの微調整 */
 @media (max-width: 600px) {
   .char-btn-grid {
     grid-template-columns: 1fr;

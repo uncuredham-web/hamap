@@ -19,9 +19,6 @@
   </header>
 
   <main class="gm-console">
-    <!-- ===================================================================
-         共通設定・スプレッドシート状態バー
-         =================================================================== -->
     <section class="doc-card">
       <div class="portal-card-header">
         <h2 class="portal-card-title">共通送信先・スプレッドシート状態</h2>
@@ -110,11 +107,7 @@
       </div>
     </section>
 
-    <!-- ===================================================================
-         上段2カラム：左＝会話差し込み（最大3キャラ）/ 右＝全体チャットAIキック
-         =================================================================== -->
     <div class="gm-grid-2">
-      <!-- ① 会話差し込み（最大3キャラ・タブ切替） -->
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">① 会話差し込み（最大3キャラ）</h2>
@@ -182,7 +175,6 @@
         </form>
       </section>
 
-      <!-- ② 全体チャットAIキック -->
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">② 全体チャットAIキック</h2>
@@ -216,18 +208,14 @@
       </section>
     </div>
 
-    <!-- ===================================================================
-         下段2カラム：左＝全体チャットNPCポスト / 右＝全体チャットGM（通知＋シート連動）
-         =================================================================== -->
     <div class="gm-grid-2">
-      <!-- ③ 全体チャットNPCポスト -->
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">③ 全体チャットNPCポスト</h2>
           <span class="portal-tag">Discord / npc_post</span>
         </div>
         <p class="portal-card-desc">
-          プリセット／シート情報から表示名・アイコンURLを呼び出しつつ、手入力で上書きしてNPC発言を投稿します。
+          表示名から <code>.../npc/&lt;表示名&gt;.png</code> を自動生成（または手入力で上書き）してNPC発言を投稿します。
         </p>
 
         <form id="npcPostForm" class="gm-form gm-mt-10">
@@ -249,19 +237,19 @@
                 id="npcUsernameInput"
                 type="text"
                 class="extra-note-input"
-                placeholder="例：酒場の主人"
+                placeholder="例：酒場の店主"
                 required
               />
             </label>
           </div>
 
           <label class="gm-field">
-            <span>アバターURL（avatar_url・任意）</span>
+            <span>アバターURL（avatar_url・自動生成／上書き可）</span>
             <input
               id="npcAvatarUrlInput"
               type="url"
               class="extra-note-input"
-              placeholder="https://example.com/npc-avatar.png"
+              placeholder="https://uncuredham-web.github.io/hamap/avatars/npc/表示名.png"
             />
           </label>
 
@@ -281,7 +269,6 @@
         </form>
       </section>
 
-      <!-- ④ 全体チャットGM（システム通知＋シート状態連動） -->
       <section class="doc-card">
         <div class="portal-card-header">
           <h2 class="portal-card-title">④ 全体チャットGM（通知＋シート連動）</h2>
@@ -300,9 +287,9 @@
           <div class="gm-row gm-align-center">
             <img
               id="gmAvatarPreview"
-              src=""
+              src="https://uncuredham-web.github.io/hamap/avatars/gm.png"
               alt="GMアイコン"
-              class="gm-avatar-preview"
+              class="gm-avatar-preview is-loaded"
             />
             <label class="gm-field">
               <span>送信者表示名</span>
@@ -315,12 +302,13 @@
               />
             </label>
             <label class="gm-field">
-              <span>GMアイコンURL（任意）</span>
+              <span>GMアイコンURL（固定）</span>
               <input
                 id="gmAvatarUrlInput"
                 type="url"
                 class="extra-note-input"
-                placeholder="https://example.com/gm-avatar.png"
+                value="https://uncuredham-web.github.io/hamap/avatars/gm.png"
+                placeholder="https://uncuredham-web.github.io/hamap/avatars/gm.png"
               />
             </label>
           </div>
@@ -395,9 +383,6 @@
       </section>
     </div>
 
-    <!-- ===================================================================
-         ⑤ 実行ログエリア
-         =================================================================== -->
     <section class="doc-card">
       <div class="portal-card-header">
         <h2 class="portal-card-title">⑤ 実行ログ</h2>

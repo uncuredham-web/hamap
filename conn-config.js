@@ -2,7 +2,7 @@
   const STORAGE_KEY = "hamap_conn_config_v1";
 
   const DEFAULTS = {
-    mode: "local", // "local" | "tunnel" | "vps"
+    mode: "local",
     tunnelUrl: "",
     localBaseUrl: "http://localhost/v1",
     vpsBaseUrl: "",
